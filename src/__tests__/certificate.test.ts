@@ -3,6 +3,7 @@ import {
   buildTeacherVerifyCode,
   buildVerifyCode,
   buildVerifyUrl,
+  computeNextStudentCertSeq,
   formatCertificateNumber,
   formatTeacherCertificateNumber,
   isCertificateEligible,
@@ -22,17 +23,19 @@ describe("certificate eligibility and numbering", () => {
     expect(isCertificateEligible("reviewed", 1)).toBe(true);
   });
 
-  it("formats Thai certificate number and verification code deterministically", () => {
-    expect(formatCertificateNumber("สญ.กพผ.", 1, "2569")).toBe("สญ.กพผ. 0001/2569");
-    expect(formatCertificateNumber("สญ.กพผ.", 128, "2569")).toBe("สญ.กพผ. 0128/2569");
-    expect(buildVerifyCode(7, "2569")).toBe("SBY-2569-0007");
-    expect(buildVerifyUrl("https://camp.sbycom.com", "SBY-2569-0007")).toBe(
-      "https://camp.sbycom.com/#certificate?verify=SBY-2569-0007"
-    );
-  });
+  it("formats unified Thai certificate numbers for teachers (1..11) and students (12+)", () => {
+    expect(formatTeacherCertificateNumber("วิชาการ สบ.", 1, "2570")).toBe("วิชาการ สบ. 0001/2570");
+    expect(formatTeacherCertificateNumber("วิชาการ สบ.", 11, "2570")).toBe("วิชาการ สบ. 0011/2570");
+    expect(buildTeacherVerifyCode(11, "2570")).toBe("SBY-2570-0011");
 
-  it("formats teacher organizer certificate number and verify code distinctly", () => {
-    expect(formatTeacherCertificateNumber("วิชาการ สบ.", 1, "2570")).toBe("วิชาการ สบ. ค0001/2570");
-    expect(buildTeacherVerifyCode(11, "2570")).toBe("SBY-T-2570-0011");
+    expect(computeNextStudentCertSeq(11, 0, 0)).toBe(12);
+    expect(computeNextStudentCertSeq(11, 11, 0)).toBe(12);
+    expect(computeNextStudentCertSeq(11, 11, 12)).toBe(13);
+
+    expect(formatCertificateNumber("วิชาการ สบ.", 12, "2570")).toBe("วิชาการ สบ. 0012/2570");
+    expect(buildVerifyCode(12, "2570")).toBe("SBY-2570-0012");
+    expect(buildVerifyUrl("https://camp.sbycom.com", "SBY-2570-0012")).toBe(
+      "https://camp.sbycom.com/#certificate?verify=SBY-2570-0012"
+    );
   });
 });

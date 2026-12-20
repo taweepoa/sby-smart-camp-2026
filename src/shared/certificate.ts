@@ -35,10 +35,7 @@ export function formatCertificateNumber(prefix: string, seq: number, year: strin
 }
 
 export function formatTeacherCertificateNumber(prefix: string, seq: number, year: string): string {
-  const cleanPrefix = (prefix || DEFAULT_CERT_SETTINGS.cert_prefix).trim();
-  const cleanYear = (year || DEFAULT_CERT_SETTINGS.cert_year).trim();
-  const padded = String(Math.max(1, Math.floor(seq))).padStart(4, "0");
-  return `${cleanPrefix} ค${padded}/${cleanYear}`;
+  return formatCertificateNumber(prefix, seq, year);
 }
 
 export function buildVerifyCode(seq: number, year: string): string {
@@ -48,9 +45,15 @@ export function buildVerifyCode(seq: number, year: string): string {
 }
 
 export function buildTeacherVerifyCode(seq: number, year: string): string {
-  const cleanYear = (year || DEFAULT_CERT_SETTINGS.cert_year).replace(/[^0-9A-Za-z]/g, "") || "2569";
-  const padded = String(Math.max(1, Math.floor(seq))).padStart(4, "0");
-  return `SBY-T-${cleanYear}-${padded}`;
+  return buildVerifyCode(seq, year);
+}
+
+export function computeNextStudentCertSeq(
+  adminCount: number,
+  maxTeacherSeq: number,
+  maxStudentSeq: number
+): number {
+  return Math.max(adminCount, maxTeacherSeq, maxStudentSeq) + 1;
 }
 
 export function buildVerifyUrl(origin: string, verifyCode: string): string {

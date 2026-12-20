@@ -4,6 +4,7 @@ import { detectVideoPlatform, isSafeHttpUrl, normalizeEmail, type VideoLinkItem 
 import {
   buildTeacherVerifyCode,
   buildVerifyCode,
+  computeNextStudentCertSeq,
   DEFAULT_CERT_SETTINGS,
   formatCertificateNumber,
   formatTeacherCertificateNumber,
@@ -50,10 +51,16 @@ export async function ensureStudentCertificate(
   const now = new Date().toISOString();
 
   for (let attempt = 0; attempt < 5; attempt++) {
-    const maxRow = await db.prepare("SELECT COALESCE(MAX(cert_seq), 0) AS max_seq FROM certificates").first<{
-      max_seq: number;
-    }>();
-    const nextSeq = (maxRow?.max_seq ?? 0) + 1;
+    const [adminCountRow, maxTeacherRow, maxStudentRow] = await Promise.all([
+      db.prepare("SELECT COUNT(*) AS cnt FROM admins").first<{ cnt: number }>(),
+      db.prepare("SELECT COALESCE(MAX(cert_seq), 0) AS max_seq FROM teacher_certificates").first<{ max_seq: number }>(),
+      db.prepare("SELECT COALESCE(MAX(cert_seq), 0) AS max_seq FROM certificates").first<{ max_seq: number }>(),
+    ]);
+    const nextSeq = computeNextStudentCertSeq(
+      adminCountRow?.cnt ?? 0,
+      maxTeacherRow?.max_seq ?? 0,
+      maxStudentRow?.max_seq ?? 0
+    );
     const certNumber = formatCertificateNumber(cfg.cert_prefix, nextSeq, cfg.cert_year);
     const verifyCode = buildVerifyCode(nextSeq, cfg.cert_year);
 
@@ -96,11 +103,37 @@ export async function ensureTeacherCertificate(
   const cfg = resolveCertSettings(settings);
   const now = new Date().toISOString();
 
+  // Preferred sequence matches the teacher's exact 1-based position in the Admins roster (1..11)
+  const adminsRes = await db
+    .prepare("SELECT LOWER(email) AS email FROM admins ORDER BY role DESC, created_at ASC")
+    .all<{ email: string }>();
+  const rosterIndex = adminsRes.results.findIndex((a) => a.email === normEmail);
+  const preferredSeq = rosterIndex >= 0 ? rosterIndex + 1 : null;
+
   for (let attempt = 0; attempt < 5; attempt++) {
-    const maxRow = await db
-      .prepare("SELECT COALESCE(MAX(cert_seq), 0) AS max_seq FROM teacher_certificates")
-      .first<{ max_seq: number }>();
-    const nextSeq = (maxRow?.max_seq ?? 0) + 1;
+    let nextSeq: number;
+    if (attempt === 0 && preferredSeq !== null) {
+      const [usedTeacher, usedStudent] = await Promise.all([
+        db.prepare("SELECT 1 AS ok FROM teacher_certificates WHERE cert_seq = ?").bind(preferredSeq).first(),
+        db.prepare("SELECT 1 AS ok FROM certificates WHERE cert_seq = ?").bind(preferredSeq).first(),
+      ]);
+      if (!usedTeacher && !usedStudent) {
+        nextSeq = preferredSeq;
+      } else {
+        const [maxTeacherRow, maxStudentRow] = await Promise.all([
+          db.prepare("SELECT COALESCE(MAX(cert_seq), 0) AS max_seq FROM teacher_certificates").first<{ max_seq: number }>(),
+          db.prepare("SELECT COALESCE(MAX(cert_seq), 0) AS max_seq FROM certificates").first<{ max_seq: number }>(),
+        ]);
+        nextSeq = Math.max(maxTeacherRow?.max_seq ?? 0, maxStudentRow?.max_seq ?? 0) + 1;
+      }
+    } else {
+      const [maxTeacherRow, maxStudentRow] = await Promise.all([
+        db.prepare("SELECT COALESCE(MAX(cert_seq), 0) AS max_seq FROM teacher_certificates").first<{ max_seq: number }>(),
+        db.prepare("SELECT COALESCE(MAX(cert_seq), 0) AS max_seq FROM certificates").first<{ max_seq: number }>(),
+      ]);
+      nextSeq = Math.max(maxTeacherRow?.max_seq ?? 0, maxStudentRow?.max_seq ?? 0) + 1;
+    }
+
     const certNumber = formatTeacherCertificateNumber(cfg.cert_prefix, nextSeq, cfg.cert_year);
     const verifyCode = buildTeacherVerifyCode(nextSeq, cfg.cert_year);
 
