@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildTeacherVerifyCode,
   buildVerifyCode,
   buildVerifyUrl,
   formatCertificateNumber,
+  formatTeacherCertificateNumber,
   isCertificateEligible,
   isRecordCompletedForCert,
 } from "../shared/certificate";
@@ -27,5 +29,10 @@ describe("certificate eligibility and numbering", () => {
     expect(buildVerifyUrl("https://camp.sbycom.com", "SBY-2569-0007")).toBe(
       "https://camp.sbycom.com/#certificate?verify=SBY-2569-0007"
     );
+  });
+
+  it("formats teacher organizer certificate number and verify code distinctly", () => {
+    expect(formatTeacherCertificateNumber("วิชาการ สบ.", 1, "2570")).toBe("วิชาการ สบ. ค0001/2570");
+    expect(buildTeacherVerifyCode(11, "2570")).toBe("SBY-T-2570-0011");
   });
 });

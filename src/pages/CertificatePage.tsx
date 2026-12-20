@@ -75,7 +75,11 @@ export function CertificatePage({ onNavigate, initialVerifyCode = "" }: Certific
   }, [initialVerifyCode]);
 
   useEffect(() => {
-    if (!user?.student) {
+    if (!user) {
+      setData(null);
+      return;
+    }
+    if (!user.student && !user.isAdmin) {
       setData(null);
       return;
     }
@@ -84,15 +88,16 @@ export function CertificatePage({ onNavigate, initialVerifyCode = "" }: Certific
     apiFetch<StudentCertificatePayload>("/api/student/certificate")
       .then(async (res) => {
         setData(res);
-        if (res.certificate) {
-          const url = buildVerifyUrl(window.location.origin, res.certificate.verify_code);
+        const activeCert = res.certificate || res.teacherCertificate?.certificate || null;
+        if (activeCert) {
+          const url = buildVerifyUrl(window.location.origin, activeCert.verify_code);
           const qr = await generateQrDataUrl(url);
           setQrDataUrl(qr);
         }
       })
       .catch((e) => setError(e instanceof Error ? e.message : "โหลดข้อมูลเกียรติบัตรไม่สำเร็จ"))
       .finally(() => setLoading(false));
-  }, [user?.student?.student_id]);
+  }, [user?.email, user?.student?.student_id, user?.isAdmin]);
 
   // Responsive scale for live preview of 1123x794 certificate
   useEffect(() => {
@@ -106,14 +111,22 @@ export function CertificatePage({ onNavigate, initialVerifyCode = "" }: Certific
     updateScale();
     window.addEventListener("resize", updateScale);
     return () => window.removeEventListener("resize", updateScale);
-  }, [data?.eligible]);
+  }, [data?.eligible, data?.teacherCertificate]);
 
   const handleDownload = async (mode: "pdf" | "png") => {
-    if (!exportRef.current || !data?.student || !data?.certificate) return;
+    if (!exportRef.current || !data) return;
+    const isTeacherCert = Boolean(!data.student && data.teacherCertificate);
+    const certObj = isTeacherCert ? data.teacherCertificate?.certificate : data.certificate;
+    if (!certObj) return;
     setExporting(mode);
     setError(null);
     try {
-      const baseName = `เกียรติบัตร_SBY_Smart_Camp_2026_${data.student.student_id}`;
+      const idSlug = isTeacherCert
+        ? (data.teacherCertificate?.teacher.email.split("@")[0] || "teacher")
+        : data.student?.student_id || "student";
+      const baseName = isTeacherCert
+        ? `เกียรติบัตรครู_SBY_Smart_Camp_2026_${idSlug}`
+        : `เกียรติบัตร_SBY_Smart_Camp_2026_${idSlug}`;
       if (mode === "pdf") {
         await exportCertificateToPdf(exportRef.current, `${baseName}.pdf`);
       } else {
@@ -144,7 +157,7 @@ export function CertificatePage({ onNavigate, initialVerifyCode = "" }: Certific
               เกียรติบัตรอิเล็กทรอนิกส์ (E-Certificate)
             </h1>
             <p className="text-sm text-sky-100 mt-1">
-              สำหรับนักเรียนจิตอาสาที่บันทึกข้อมูลกิจกรรมและทำแบบประเมินโครงการ SBY Smart Camp 2026 ครบทั้ง 2 ขั้นตอน
+              สำหรับนักเรียนจิตอาสา (ที่บันทึกกิจกรรมและประเมินโครงการครบ 2 ขั้นตอน) และครูผู้ร่วมดำเนินการจัดกิจกรรม SBY Smart Camp 2026
             </p>
           </div>
         </div>
@@ -173,19 +186,34 @@ export function CertificatePage({ onNavigate, initialVerifyCode = "" }: Certific
                   <p className="text-sm font-bold text-emerald-950">
                     ยืนยันความถูกต้อง: เกียรติบัตรฉบับนี้ออกโดยโรงเรียนส่วนบุญโญปถัมภ์ ลำพูน
                   </p>
-                  <p className="text-sm text-emerald-900 mt-1">
-                    ผู้ได้รับ:{" "}
-                    <strong>
-                      {verifyResult.student.prefix}
-                      {verifyResult.student.first_name} {verifyResult.student.last_name}
-                    </strong>{" "}
-                    · นักเรียนชั้น {verifyResult.student.grade}/{verifyResult.student.room} (ห้องเรียนพิเศษ{" "}
-                    {PROGRAM_MAP[verifyResult.student.program].name}) โรงเรียนส่วนบุญโญปถัมภ์ ลำพูน
-                  </p>
-                  <p className="text-xs text-emerald-900 mt-1">
-                    กิจกรรม: ปฏิบัติหน้าที่จิตอาสาและจัดกิจกรรมโครงการ {verifyResult.settings.title} ณ{" "}
-                    <strong>{verifyResult.student.target_school}</strong> (โรงเรียนเครือข่าย)
-                  </p>
+                  {verifyResult.recipientType === "teacher" && verifyResult.teacher ? (
+                    <>
+                      <p className="text-sm text-emerald-900 mt-1">
+                        ผู้ได้รับ: <strong>{verifyResult.teacher.display_name || verifyResult.teacher.email}</strong> ·
+                        ครูผู้ร่วมดำเนินการจัดกิจกรรม โรงเรียนส่วนบุญโญปถัมภ์ ลำพูน
+                      </p>
+                      <p className="text-xs text-emerald-900 mt-1">
+                        กิจกรรม: ปฏิบัติหน้าที่คณะกรรมการและครูผู้ร่วมดำเนินการจัดกิจกรรมโครงการ{" "}
+                        {verifyResult.settings.title} (กิจกรรมพัฒนาผู้เรียนห้องเรียนพิเศษ)
+                      </p>
+                    </>
+                  ) : verifyResult.student ? (
+                    <>
+                      <p className="text-sm text-emerald-900 mt-1">
+                        ผู้ได้รับ:{" "}
+                        <strong>
+                          {verifyResult.student.prefix}
+                          {verifyResult.student.first_name} {verifyResult.student.last_name}
+                        </strong>{" "}
+                        · นักเรียนชั้น {verifyResult.student.grade}/{verifyResult.student.room} (ห้องเรียนพิเศษ{" "}
+                        {PROGRAM_MAP[verifyResult.student.program].name}) โรงเรียนส่วนบุญโญปถัมภ์ ลำพูน
+                      </p>
+                      <p className="text-xs text-emerald-900 mt-1">
+                        กิจกรรม: ปฏิบัติหน้าที่จิตอาสาและจัดกิจกรรมโครงการ {verifyResult.settings.title} ณ{" "}
+                        <strong>{verifyResult.student.target_school}</strong> (โรงเรียนเครือข่าย)
+                      </p>
+                    </>
+                  ) : null}
                   <p className="text-xs text-emerald-800 mt-0.5">
                     เลขที่เกียรติบัตร {verifyResult.certificate.cert_number} · รหัสตรวจสอบ{" "}
                     {verifyResult.certificate.verify_code} · ออกเมื่อ {formatThaiDate(verifyResult.certificate.issued_at)}
@@ -231,20 +259,109 @@ export function CertificatePage({ onNavigate, initialVerifyCode = "" }: Certific
             <LogIn className="h-4 w-4" /> เข้าสู่ระบบ @sby.ac.th
           </button>
         </div>
-      ) : !user.student ? (
+      ) : !user.student && !user.isAdmin ? (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-8 text-center space-y-2">
-          <h2 className="text-lg font-bold text-amber-900">บัญชีผู้ดูแลระบบ (ยังไม่ได้ผูกกับทะเบียนนักเรียน)</h2>
-          <p className="text-sm text-amber-800">
-            ครูผู้ดูแลระบบสามารถตั้งค่ารายละเอียดเกียรติบัตรและดาวน์โหลดเกียรติบัตรให้นักเรียนรายบุคคลได้ที่หน้า{" "}
-            <button onClick={() => onNavigate("admin")} className="underline font-bold">
-              ผู้ดูแลระบบ
-            </button>
-          </p>
+          <h2 className="text-lg font-bold text-amber-900">บัญชีนี้ยังไม่ได้ผูกกับทะเบียนนักเรียนหรือรายชื่อครูผู้ร่วมจัดกิจกรรม</h2>
+          <p className="text-sm text-amber-800">กรุณาติดต่อครูผู้ดูแลระบบเพื่อเพิ่มชื่อเข้าสู่ระบบครับ</p>
         </div>
       ) : loading ? (
         <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-500">
           <Loader2 className="mx-auto h-6 w-6 animate-spin text-blue-800 mb-2" />
           กำลังตรวจสอบสิทธิ์การรับเกียรติบัตร...
+        </div>
+      ) : !user.student && data?.teacherCertificate ? (
+        /* Teacher / Organizing Committee Certificate View */
+        <div className="rounded-2xl border border-amber-200 bg-white p-6 shadow-sm space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+            <div>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-100 px-3 py-1 text-xs font-bold text-indigo-800">
+                <Award className="h-3.5 w-3.5" /> เกียรติบัตรครูผู้ร่วมดำเนินการจัดกิจกรรม
+              </span>
+              <p className="text-xs text-slate-500 mt-1.5">
+                เลขที่เกียรติบัตร:{" "}
+                <strong className="text-blue-950">{data.teacherCertificate.certificate.cert_number}</strong> · รหัสตรวจสอบ:{" "}
+                <code className="rounded bg-slate-100 px-1.5 py-0.5 text-blue-900">
+                  {data.teacherCertificate.certificate.verify_code}
+                </code>
+              </p>
+              <p className="text-xs text-slate-500 mt-1">
+                ต้องการดาวน์โหลดเกียรติบัตรครูทุกคนในระบบพร้อมกัน? ไปที่{" "}
+                <button onClick={() => onNavigate("admin")} className="font-bold text-blue-800 underline">
+                  ผู้ดูแลระบบ &rarr; ตั้งค่าระบบ
+                </button>
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                disabled={Boolean(exporting)}
+                onClick={() => void handleDownload("pdf")}
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-900 to-indigo-800 px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:from-blue-800 hover:to-indigo-700 disabled:opacity-50 transition"
+              >
+                {exporting === "pdf" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
+                ดาวน์โหลดเกียรติบัตร (PDF A4)
+              </button>
+              <button
+                disabled={Boolean(exporting)}
+                onClick={() => void handleDownload("png")}
+                className="inline-flex items-center gap-2 rounded-xl border border-amber-400 bg-amber-50 px-4 py-2.5 text-sm font-bold text-amber-900 hover:bg-amber-100 disabled:opacity-50 transition"
+              >
+                {exporting === "png" ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImageDown className="h-4 w-4" />}
+                ดาวน์โหลดภาพ (PNG)
+              </button>
+            </div>
+          </div>
+
+          <div ref={previewWrapRef} className="w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-100 p-3 flex justify-center">
+            <div
+              style={{
+                width: `${Math.round(1123 * previewScale)}px`,
+                height: `${Math.round(794 * previewScale)}px`,
+                position: "relative",
+                overflow: "hidden",
+                boxShadow: "0 12px 32px rgba(15, 23, 42, 0.14)",
+                borderRadius: "4px",
+              }}
+            >
+              <div
+                style={{
+                  transform: `scale(${previewScale})`,
+                  transformOrigin: "top left",
+                  width: "1123px",
+                  height: "794px",
+                }}
+              >
+                <CertificateTemplate
+                  teacher={data.teacherCertificate.teacher}
+                  certificate={data.teacherCertificate.certificate}
+                  settings={data.settings}
+                  qrDataUrl={qrDataUrl}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div
+            ref={exportRef}
+            className="print-only-container"
+            aria-hidden="true"
+            style={{
+              position: "fixed",
+              left: "-10000px",
+              top: 0,
+              width: "1123px",
+              height: "794px",
+              overflow: "hidden",
+              pointerEvents: "none",
+              zIndex: -1,
+            }}
+          >
+            <CertificateTemplate
+              teacher={data.teacherCertificate.teacher}
+              certificate={data.teacherCertificate.certificate}
+              settings={data.settings}
+              qrDataUrl={qrDataUrl}
+            />
+          </div>
         </div>
       ) : data ? (
         <div className="space-y-6">

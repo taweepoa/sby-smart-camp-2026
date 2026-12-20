@@ -2,9 +2,11 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { detectVideoPlatform, isSafeHttpUrl, normalizeEmail, type VideoLinkItem } from "../../shared/authRules";
 import {
+  buildTeacherVerifyCode,
   buildVerifyCode,
   DEFAULT_CERT_SETTINGS,
   formatCertificateNumber,
+  formatTeacherCertificateNumber,
   isCertificateEligible,
   isRecordCompletedForCert,
 } from "../../shared/certificate";
@@ -16,6 +18,7 @@ import type {
   MediaFileRow,
   ProjectSettingsRow,
   StudentRow,
+  TeacherCertificateRow,
 } from "../types";
 
 export function resolveCertSettings(settings: ProjectSettingsRow | null) {
@@ -76,6 +79,53 @@ export async function ensureStudentCertificate(
     }
   }
   throw new Error("ไม่สามารถออกเลขที่เกียรติบัตรได้ กรุณาลองใหม่อีกครั้ง");
+}
+
+export async function ensureTeacherCertificate(
+  db: D1Database,
+  email: string,
+  settings: ProjectSettingsRow | null
+): Promise<TeacherCertificateRow> {
+  const normEmail = normalizeEmail(email);
+  const existing = await db
+    .prepare("SELECT * FROM teacher_certificates WHERE LOWER(email) = ?")
+    .bind(normEmail)
+    .first<TeacherCertificateRow>();
+  if (existing) return existing;
+
+  const cfg = resolveCertSettings(settings);
+  const now = new Date().toISOString();
+
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const maxRow = await db
+      .prepare("SELECT COALESCE(MAX(cert_seq), 0) AS max_seq FROM teacher_certificates")
+      .first<{ max_seq: number }>();
+    const nextSeq = (maxRow?.max_seq ?? 0) + 1;
+    const certNumber = formatTeacherCertificateNumber(cfg.cert_prefix, nextSeq, cfg.cert_year);
+    const verifyCode = buildTeacherVerifyCode(nextSeq, cfg.cert_year);
+
+    try {
+      await db
+        .prepare(
+          `INSERT INTO teacher_certificates (email, cert_seq, cert_number, verify_code, issued_at)
+           VALUES (?, ?, ?, ?, ?)`
+        )
+        .bind(normEmail, nextSeq, certNumber, verifyCode, now)
+        .run();
+      const created = await db
+        .prepare("SELECT * FROM teacher_certificates WHERE LOWER(email) = ?")
+        .bind(normEmail)
+        .first<TeacherCertificateRow>();
+      if (created) return created;
+    } catch {
+      const raced = await db
+        .prepare("SELECT * FROM teacher_certificates WHERE LOWER(email) = ?")
+        .bind(normEmail)
+        .first<TeacherCertificateRow>();
+      if (raced) return raced;
+    }
+  }
+  throw new Error("ไม่สามารถออกเลขที่เกียรติบัตรครูได้ กรุณาลองใหม่อีกครั้ง");
 }
 
 export const studentRoutes = new Hono<AppEnv>();
@@ -494,8 +544,30 @@ studentRoutes.get("/booklet", async (c) => {
 
 studentRoutes.get("/certificate", async (c) => {
   const studentId = c.get("studentId");
+  const isAdmin = c.get("isAdmin");
+  const session = c.get("session");
   const settings = await c.env.DB.prepare("SELECT * FROM project_settings WHERE id = 1").first<ProjectSettingsRow>();
   const certSettings = resolveCertSettings(settings);
+
+  // If signed-in user is a teacher in admins list, prepare their teacher organizer certificate
+  let teacherCertificate: {
+    teacher: { email: string; display_name: string; role: "superadmin" | "admin" };
+    certificate: TeacherCertificateRow;
+  } | null = null;
+
+  if (isAdmin && session?.email) {
+    const normEmail = normalizeEmail(session.email);
+    const adminRow = await c.env.DB.prepare("SELECT email, display_name, role FROM admins WHERE LOWER(email) = ?")
+      .bind(normEmail)
+      .first<{ email: string; display_name: string; role: "superadmin" | "admin" }>();
+    const teacher = adminRow || {
+      email: normEmail,
+      display_name: session.name || normEmail,
+      role: c.get("isSuperAdmin") ? ("superadmin" as const) : ("admin" as const),
+    };
+    const tCert = await ensureTeacherCertificate(c.env.DB, teacher.email, settings);
+    teacherCertificate = { teacher, certificate: tCert };
+  }
 
   if (!studentId) {
     return c.json({
@@ -505,6 +577,7 @@ studentRoutes.get("/certificate", async (c) => {
       certificateEnabled: certSettings.is_certificate_enabled,
       student: null,
       certificate: null,
+      teacherCertificate,
       settings: certSettings,
     });
   }
@@ -534,6 +607,7 @@ studentRoutes.get("/certificate", async (c) => {
     certificateEnabled: certSettings.is_certificate_enabled,
     student,
     certificate,
+    teacherCertificate,
     settings: certSettings,
   });
 });

@@ -39,19 +39,27 @@ import { parseRosterRows, type RosterParseResult } from "../shared/rosterImport"
 import { formatBytes } from "../shared/stats";
 import { apiFetch } from "../lib/api";
 import { useAuth } from "../contexts/AuthContext";
-import { exportA4PagesToPdf, exportCertificateToPdf, generateQrDataUrl } from "../utils/pdfGenerator";
+import {
+  exportA4PagesToPdf,
+  exportCertificateToPdf,
+  exportCertificateToPng,
+  exportMultipleCertificatesToPdf,
+  generateQrDataUrl,
+} from "../utils/pdfGenerator";
 import { BookletPdfView } from "../components/pdf/PdfTemplates";
 import { CertificateTemplate } from "../components/pdf/CertificateTemplate";
 import type {
   ActivityRecord,
   AdminUserRow,
   BookletPayload,
+  CertSettingsSummary,
   MediaFile,
   ProjectDocument,
   ProjectSettings,
   StorageStats,
   StudentCertificatePayload,
   StudentInfo,
+  TeacherCertificateItem,
 } from "../types/app";
 
 type AdminTab = "roster" | "review" | "storage" | "settings";
@@ -139,6 +147,12 @@ export function AdminPage() {
   const [certPayload, setCertPayload] = useState<StudentCertificatePayload | null>(null);
   const [certQrUrl, setCertQrUrl] = useState("");
   const certRef = useRef<HTMLDivElement | null>(null);
+  const [teacherCertBatch, setTeacherCertBatch] = useState<{
+    items: TeacherCertificateItem[];
+    settings: CertSettingsSummary;
+    qrByEmail: Record<string, string>;
+  } | null>(null);
+  const teacherCertRef = useRef<HTMLDivElement | null>(null);
 
   const loadStudents = async () => {
     const params = new URLSearchParams();
@@ -475,6 +489,69 @@ export function AdminPage() {
       await loadStudents();
     } catch (err) {
       setFeedback({ type: "error", text: err instanceof Error ? err.message : "ออกเกียรติบัตรไม่สำเร็จ" });
+    } finally {
+      setPdfProgress(null);
+    }
+  };
+
+  const handleExportTeacherCertificate = async (email: string, mode: "pdf" | "png") => {
+    setPdfProgress(mode === "pdf" ? "กำลังสร้างเกียรติบัตรครู (PDF)..." : "กำลังสร้างเกียรติบัตรครู (PNG)...");
+    try {
+      const res = await apiFetch<{
+        teacher: TeacherCertificateItem["teacher"];
+        certificate: TeacherCertificateItem["certificate"];
+        settings: CertSettingsSummary;
+      }>(`/api/admin/admins/${encodeURIComponent(email)}/certificate`);
+      const qr = await generateQrDataUrl(buildVerifyUrl(window.location.origin, res.certificate.verify_code));
+      setTeacherCertBatch({
+        items: [{ teacher: res.teacher, certificate: res.certificate }],
+        settings: res.settings,
+        qrByEmail: { [res.teacher.email]: qr },
+      });
+      await new Promise((r) => setTimeout(r, 260));
+      if (!teacherCertRef.current) throw new Error("ไม่พบพื้นที่สร้างเกียรติบัตรครู");
+      const slug = (res.teacher.display_name || res.teacher.email.split("@")[0]).replace(/\s+/g, "_");
+      if (mode === "pdf") {
+        await exportCertificateToPdf(teacherCertRef.current, `เกียรติบัตรครู_${slug}.pdf`);
+      } else {
+        await exportCertificateToPng(teacherCertRef.current, `เกียรติบัตรครู_${slug}.png`);
+      }
+      await loadAdmins();
+    } catch (err) {
+      setFeedback({ type: "error", text: err instanceof Error ? err.message : "ออกเกียรติบัตรครูไม่สำเร็จ" });
+    } finally {
+      setPdfProgress(null);
+    }
+  };
+
+  const handleExportAllTeacherCertificates = async () => {
+    setPdfProgress("กำลังเตรียมเกียรติบัตรครูผู้ร่วมดำเนินการทั้งหมด...");
+    try {
+      const res = await apiFetch<{ items: TeacherCertificateItem[]; settings: CertSettingsSummary }>(
+        "/api/admin/admins-certificates"
+      );
+      if (!res.items.length) {
+        setFeedback({ type: "error", text: "ไม่พบรายชื่อครูในระบบ" });
+        return;
+      }
+      const qrByEmail: Record<string, string> = {};
+      for (const item of res.items) {
+        qrByEmail[item.teacher.email] = await generateQrDataUrl(
+          buildVerifyUrl(window.location.origin, item.certificate.verify_code)
+        );
+      }
+      setTeacherCertBatch({ items: res.items, settings: res.settings, qrByEmail });
+      await new Promise((r) => setTimeout(r, 320));
+      if (!teacherCertRef.current) throw new Error("ไม่พบพื้นที่สร้างเกียรติบัตรครู");
+      await exportMultipleCertificatesToPdf(
+        teacherCertRef.current,
+        `เกียรติบัตรครูผู้ร่วมดำเนินการ_SBY_Smart_Camp_2026_รวม_${res.items.length}_ท่าน.pdf`,
+        (cur, total) => setPdfProgress(`กำลังสร้างเกียรติบัตรครู หน้า ${cur} จาก ${total}...`)
+      );
+      await loadAdmins();
+      setFeedback({ type: "success", text: `ดาวน์โหลดเกียรติบัตรครูครบทั้ง ${res.items.length} ท่านเรียบร้อยแล้ว` });
+    } catch (err) {
+      setFeedback({ type: "error", text: err instanceof Error ? err.message : "สร้างไฟล์เกียรติบัตรรวมไม่สำเร็จ" });
     } finally {
       setPdfProgress(null);
     }
@@ -1184,7 +1261,26 @@ export function AdminPage() {
           </form>
 
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
-            <h2 className="text-base font-bold text-blue-950">จัดการครูผู้ดูแลระบบร่วม (Admins)</h2>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-blue-950">
+                  จัดการครูผู้ดูแลระบบร่วม / เกียรติบัตรครูผู้ร่วมดำเนินการ ({admins.length} ท่าน)
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  ครูทุกท่านในรายการด้านล่างสามารถดาวน์โหลดเกียรติบัตรได้ที่หน้า “เกียรติบัตร” หรือดาวน์โหลดจากตรงนี้ได้ทันที
+                </p>
+              </div>
+              {admins.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void handleExportAllTeacherCertificates()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-amber-700 shrink-0 transition"
+                >
+                  <Award className="h-4 w-4" />
+                  ดาวน์โหลดเกียรติบัตรครูทั้งหมด (PDF รวม {admins.length} ท่าน)
+                </button>
+              )}
+            </div>
             {user.isSuperAdmin && (
               <form onSubmit={handleAddAdmin} className="grid gap-2 sm:grid-cols-12">
                 <input
@@ -1211,22 +1307,50 @@ export function AdminPage() {
               {admins.map((a) => {
                 const isBootstrap = bootstrapEmails.includes(a.email.toLowerCase());
                 return (
-                  <div key={a.email} className="flex items-center justify-between px-4 py-3 text-sm">
-                    <div>
+                  <div key={a.email} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+                    <div className="min-w-0">
                       <p className="font-medium text-slate-900">{a.display_name || a.email}</p>
-                      <p className="text-xs text-slate-500">{a.email} · {a.role}</p>
+                      <p className="text-xs text-slate-500">
+                        {a.email} · {a.role}
+                        {a.cert_number && (
+                          <span className="ml-2 inline-block rounded bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                            เลขที่ {a.cert_number}
+                          </span>
+                        )}
+                      </p>
                     </div>
-                    {user.isSuperAdmin && !isBootstrap && (
+                    <div className="flex items-center gap-1.5 shrink-0">
                       <button
-                        onClick={async () => {
-                          await apiFetch(`/api/admin/admins/${encodeURIComponent(a.email)}`, { method: "DELETE" });
-                          await loadAdmins();
-                        }}
-                        className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50"
+                        type="button"
+                        onClick={() => void handleExportTeacherCertificate(a.email, "pdf")}
+                        className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100 transition"
+                        title="ดาวน์โหลดเกียรติบัตร PDF (A4 แนวนอน)"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Award className="h-3.5 w-3.5 text-amber-600" />
+                        PDF
                       </button>
-                    )}
+                      <button
+                        type="button"
+                        onClick={() => void handleExportTeacherCertificate(a.email, "png")}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition"
+                        title="ดาวน์โหลดเกียรติบัตรภาพ PNG"
+                      >
+                        PNG
+                      </button>
+                      {user.isSuperAdmin && !isBootstrap && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await apiFetch(`/api/admin/admins/${encodeURIComponent(a.email)}`, { method: "DELETE" });
+                            await loadAdmins();
+                          }}
+                          className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50"
+                          title="ลบออกจากรายการ"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 );
               })}
@@ -1449,6 +1573,25 @@ export function AdminPage() {
             settings={certPayload.settings}
             qrDataUrl={certQrUrl}
           />
+        </div>
+      )}
+
+      {/* Off-screen Teacher Certificates Render Area (Single or All-in-One Batch) */}
+      {teacherCertBatch && teacherCertBatch.items.length > 0 && (
+        <div
+          ref={teacherCertRef}
+          className="print-only-container"
+          style={{ position: "fixed", left: "-10000px", top: 0, width: "1123px", zIndex: -1 }}
+        >
+          {teacherCertBatch.items.map((item) => (
+            <CertificateTemplate
+              key={item.teacher.email}
+              teacher={item.teacher}
+              certificate={item.certificate}
+              settings={teacherCertBatch.settings}
+              qrDataUrl={teacherCertBatch.qrByEmail[item.teacher.email] || ""}
+            />
+          ))}
         </div>
       )}
     </div>

@@ -97,11 +97,35 @@ export interface ProjectSettings {
 }
 
 export interface CertificateRecord {
-  student_id: string;
+  student_id?: string;
+  email?: string;
   cert_seq: number;
   cert_number: string;
   verify_code: string;
   issued_at: string;
+}
+
+export interface TeacherRecipient {
+  email: string;
+  display_name: string;
+  role: "superadmin" | "admin";
+}
+
+export interface CertSettingsSummary {
+  title: string;
+  subtitle?: string;
+  event_date: string;
+  is_certificate_enabled?: boolean;
+  cert_prefix?: string;
+  cert_year?: string;
+  cert_issue_date: string;
+  cert_signer_name: string;
+  cert_signer_title: string;
+}
+
+export interface TeacherCertificateItem {
+  teacher: TeacherRecipient;
+  certificate: CertificateRecord;
 }
 
 export interface StudentCertificatePayload {
@@ -111,23 +135,20 @@ export interface StudentCertificatePayload {
   certificateEnabled: boolean;
   student: StudentInfo | null;
   certificate: CertificateRecord | null;
-  settings: {
-    title: string;
+  teacherCertificate?: TeacherCertificateItem | null;
+  settings: CertSettingsSummary & {
     subtitle: string;
-    event_date: string;
     is_certificate_enabled: boolean;
     cert_prefix: string;
     cert_year: string;
-    cert_issue_date: string;
-    cert_signer_name: string;
-    cert_signer_title: string;
   };
 }
 
 export interface CertificateVerifyPayload {
   valid: boolean;
+  recipientType?: "student" | "teacher";
   certificate: CertificateRecord;
-  student: {
+  student?: {
     prefix: string;
     first_name: string;
     last_name: string;
@@ -135,7 +156,8 @@ export interface CertificateVerifyPayload {
     room: string;
     program: ProgramCode;
     target_school: string;
-  };
+  } | null;
+  teacher?: TeacherRecipient | null;
   settings: {
     title: string;
     event_date: string;
@@ -245,4 +267,6 @@ export interface AdminUserRow {
   role: "superadmin" | "admin";
   added_by: string | null;
   created_at: string;
+  cert_number?: string | null;
+  verify_code?: string | null;
 }

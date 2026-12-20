@@ -1,11 +1,12 @@
 import { PROGRAM_MAP } from "../../shared/projectData";
-import type { CertificateRecord, StudentInfo } from "../../types/app";
+import type { CertificateRecord, StudentInfo, TeacherRecipient } from "../../types/app";
 
 export interface CertificateTemplateProps {
-  student: Pick<
+  student?: Pick<
     StudentInfo,
     "student_id" | "prefix" | "first_name" | "last_name" | "grade" | "room" | "program" | "target_school"
-  >;
+  > | null;
+  teacher?: TeacherRecipient | null;
   certificate: CertificateRecord;
   settings: {
     title: string;
@@ -48,15 +49,21 @@ function CornerOrnament({ position }: { position: "tl" | "tr" | "bl" | "br" }) {
 
 export function CertificateTemplate({
   student,
+  teacher,
   certificate,
   settings,
   qrDataUrl,
 }: CertificateTemplateProps) {
-  const prog = PROGRAM_MAP[student.program];
-  const fullName = `${student.prefix}${student.first_name} ${student.last_name}`.trim();
-  const gradeDisplay = student.grade.startsWith("ม.")
-    ? `มัธยมศึกษาปีที่ ${student.grade.replace("ม.", "")}/${student.room}`
-    : `${student.grade}/${student.room}`;
+  const isTeacher = Boolean(teacher && !student);
+  const prog = student ? PROGRAM_MAP[student.program] : null;
+  const fullName = isTeacher
+    ? (teacher?.display_name || teacher?.email || "").trim()
+    : `${student?.prefix || ""}${student?.first_name || ""} ${student?.last_name || ""}`.trim();
+  const gradeDisplay = student
+    ? student.grade.startsWith("ม.")
+      ? `มัธยมศึกษาปีที่ ${student.grade.replace("ม.", "")}/${student.room}`
+      : `${student.grade}/${student.room}`
+    : "";
 
   return (
     <div
@@ -261,7 +268,9 @@ export function CertificateTemplate({
               />
 
               <div style={{ fontSize: "17px", fontWeight: 600, color: "#1e3a8a", lineHeight: 1.45 }}>
-                นักเรียนชั้น{gradeDisplay} · {prog.fullName} ({prog.name})
+                {isTeacher
+                  ? "ครูผู้ร่วมดำเนินการจัดกิจกรรม · โรงเรียนส่วนบุญโญปถัมภ์ ลำพูน"
+                  : `นักเรียนชั้น${gradeDisplay} · ${prog?.fullName || ""} (${prog?.name || ""})`}
               </div>
 
               <div
@@ -272,7 +281,9 @@ export function CertificateTemplate({
                   lineHeight: 1.55,
                 }}
               >
-                ได้เข้าร่วมปฏิบัติหน้าที่จิตอาสาและจัดกิจกรรมวิชาการอย่างดียิ่ง ในโครงการ
+                {isTeacher
+                  ? "ได้ปฏิบัติหน้าที่เป็นคณะกรรมการและครูผู้ร่วมดำเนินการจัดกิจกรรมวิชาการอย่างดียิ่ง ในโครงการ"
+                  : "ได้เข้าร่วมปฏิบัติหน้าที่จิตอาสาและจัดกิจกรรมวิชาการอย่างดียิ่ง ในโครงการ"}
               </div>
 
               <div
@@ -288,7 +299,9 @@ export function CertificateTemplate({
               </div>
 
               <div style={{ fontSize: "15.5px", color: "#334155", marginTop: "6px", lineHeight: 1.45 }}>
-                ณ {student.target_school} · {settings.event_date}
+                {isTeacher
+                  ? `กิจกรรมพัฒนาผู้เรียนห้องเรียนพิเศษ (SMTE · STEM · Gifted Math) · ${settings.event_date}`
+                  : `ณ ${student?.target_school || ""} · ${settings.event_date}`}
               </div>
 
               <div style={{ fontSize: "14.5px", fontWeight: 500, color: "#1e293b", marginTop: "6px", lineHeight: 1.45 }}>

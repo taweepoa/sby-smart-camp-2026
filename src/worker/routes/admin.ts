@@ -4,7 +4,7 @@ import { normalizeEmail, parseAdminEmailList, type VideoLinkItem } from "../../s
 import { DEFAULT_CERT_SETTINGS, isCertificateEligible } from "../../shared/certificate";
 import { R2_FREE_TIER_LIMIT_BYTES } from "../../shared/projectData";
 import { requireAdmin, requireSuperAdmin } from "../auth";
-import { ensureStudentCertificate, resolveCertSettings } from "./student";
+import { ensureStudentCertificate, ensureTeacherCertificate, resolveCertSettings } from "./student";
 import type {
   ActivityRecordRow,
   AppEnv,
@@ -638,11 +638,54 @@ adminRoutes.delete("/documents/:id", async (c) => {
 });
 
 adminRoutes.get("/admins", async (c) => {
-  const { results } = await c.env.DB.prepare("SELECT * FROM admins ORDER BY role DESC, created_at ASC").all();
+  const { results } = await c.env.DB.prepare(`
+    SELECT a.*, tc.cert_number, tc.verify_code
+    FROM admins a
+    LEFT JOIN teacher_certificates tc ON LOWER(tc.email) = LOWER(a.email)
+    ORDER BY a.role DESC, a.created_at ASC
+  `).all();
   return c.json({
     admins: results,
     bootstrapEmails: parseAdminEmailList(c.env.BOOTSTRAP_ADMIN_EMAILS),
   });
+});
+
+adminRoutes.get("/admins/:email/certificate", async (c) => {
+  const target = normalizeEmail(decodeURIComponent(c.req.param("email")));
+  const [adminRow, settings] = await Promise.all([
+    c.env.DB.prepare("SELECT email, display_name, role FROM admins WHERE LOWER(email) = ?")
+      .bind(target)
+      .first<{ email: string; display_name: string; role: "superadmin" | "admin" }>(),
+    c.env.DB.prepare("SELECT * FROM project_settings WHERE id = 1").first<ProjectSettingsRow>(),
+  ]);
+  if (!adminRow) {
+    return c.json({ error: "ไม่พบรายชื่อครูในระบบผู้ดูแล" }, 404);
+  }
+  const certSettings = resolveCertSettings(settings);
+  const certificate = await ensureTeacherCertificate(c.env.DB, adminRow.email, settings);
+  return c.json({
+    teacher: adminRow,
+    certificate,
+    settings: certSettings,
+  });
+});
+
+adminRoutes.get("/admins-certificates", async (c) => {
+  const [adminsRes, settings] = await Promise.all([
+    c.env.DB.prepare("SELECT email, display_name, role FROM admins ORDER BY role DESC, created_at ASC").all<{
+      email: string;
+      display_name: string;
+      role: "superadmin" | "admin";
+    }>(),
+    c.env.DB.prepare("SELECT * FROM project_settings WHERE id = 1").first<ProjectSettingsRow>(),
+  ]);
+  const certSettings = resolveCertSettings(settings);
+  const items = [];
+  for (const teacher of adminsRes.results) {
+    const certificate = await ensureTeacherCertificate(c.env.DB, teacher.email, settings);
+    items.push({ teacher, certificate });
+  }
+  return c.json({ items, settings: certSettings });
 });
 
 adminRoutes.post("/admins", requireSuperAdmin, async (c) => {

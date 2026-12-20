@@ -142,9 +142,7 @@ export async function exportA4PagesToPdf(
   pdf.save(safeName);
 }
 
-async function captureCertificateCanvas(element: HTMLElement): Promise<HTMLCanvasElement> {
-  await waitForImagesAndFonts(element);
-  const target = element.querySelector<HTMLElement>(".pdf-cert-page") || element;
+async function captureSingleCertElement(target: HTMLElement): Promise<HTMLCanvasElement> {
   target.setAttribute("data-cert-capture", "active");
 
   try {
@@ -190,19 +188,28 @@ async function captureCertificateCanvas(element: HTMLElement): Promise<HTMLCanva
         `;
         clonedDoc.head.appendChild(safeStyle);
 
-        const clonedTarget = clonedDoc.querySelector<HTMLElement>('[data-cert-capture="active"]');
-        if (clonedTarget) {
-          clonedTarget.style.position = "relative";
-          clonedTarget.style.left = "0";
-          clonedTarget.style.top = "0";
-          clonedTarget.style.margin = "0";
-          clonedTarget.style.transform = "none";
-        }
+        clonedDoc.querySelectorAll<HTMLElement>(".pdf-cert-page").forEach((el) => {
+          if (el.getAttribute("data-cert-capture") !== "active") {
+            el.style.display = "none";
+          } else {
+            el.style.position = "relative";
+            el.style.left = "0";
+            el.style.top = "0";
+            el.style.margin = "0";
+            el.style.transform = "none";
+          }
+        });
       },
     });
   } finally {
     target.removeAttribute("data-cert-capture");
   }
+}
+
+async function captureCertificateCanvas(element: HTMLElement): Promise<HTMLCanvasElement> {
+  await waitForImagesAndFonts(element);
+  const target = element.querySelector<HTMLElement>(".pdf-cert-page") || element;
+  return captureSingleCertElement(target);
 }
 
 export async function exportCertificateToPdf(container: HTMLElement, filename: string): Promise<void> {
@@ -215,6 +222,36 @@ export async function exportCertificateToPdf(container: HTMLElement, filename: s
     compress: true,
   });
   pdf.addImage(imgData, "PNG", 0, 0, 297, 210, undefined, "FAST");
+  const safeName = filename.endsWith(".pdf") ? filename : `${filename}.pdf`;
+  pdf.save(safeName);
+}
+
+export async function exportMultipleCertificatesToPdf(
+  container: HTMLElement,
+  filename: string,
+  onProgress?: (current: number, total: number) => void
+): Promise<void> {
+  await waitForImagesAndFonts(container);
+  const pages = Array.from(container.querySelectorAll<HTMLElement>(".pdf-cert-page"));
+  if (pages.length === 0) {
+    throw new Error("ไม่พบเกียรติบัตรสำหรับสร้างไฟล์ PDF");
+  }
+
+  const pdf = new jsPDF({
+    orientation: "landscape",
+    unit: "mm",
+    format: "a4",
+    compress: true,
+  });
+
+  for (let i = 0; i < pages.length; i++) {
+    onProgress?.(i + 1, pages.length);
+    const canvas = await captureSingleCertElement(pages[i]);
+    const imgData = canvas.toDataURL("image/jpeg", 0.94);
+    if (i > 0) pdf.addPage("a4", "landscape");
+    pdf.addImage(imgData, "JPEG", 0, 0, 297, 210, undefined, "FAST");
+  }
+
   const safeName = filename.endsWith(".pdf") ? filename : `${filename}.pdf`;
   pdf.save(safeName);
 }

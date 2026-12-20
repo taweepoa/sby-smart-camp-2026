@@ -53,6 +53,14 @@ export interface CertificateRow {
   issued_at: string;
 }
 
+export interface TeacherCertificateRow {
+  email: string;
+  cert_seq: number;
+  cert_number: string;
+  verify_code: string;
+  issued_at: string;
+}
+
 export interface StudentRow {
   student_id: string;
   prefix: string;

@@ -1,6 +1,13 @@
 import { Hono } from "hono";
 import { DEFAULT_CERT_SETTINGS } from "../../shared/certificate";
-import type { AppEnv, CertificateRow, ProjectDocumentRow, ProjectSettingsRow, StudentRow } from "../types";
+import type {
+  AppEnv,
+  CertificateRow,
+  ProjectDocumentRow,
+  ProjectSettingsRow,
+  StudentRow,
+  TeacherCertificateRow,
+} from "../types";
 
 export const publicRoutes = new Hono<AppEnv>();
 
@@ -57,36 +64,63 @@ publicRoutes.get("/certificate/verify", async (c) => {
     return c.json({ error: "กรุณาระบุรหัสตรวจสอบเกียรติบัตรให้ถูกต้อง" }, 400);
   }
 
-  const cert = await c.env.DB.prepare("SELECT * FROM certificates WHERE UPPER(verify_code) = ?")
-    .bind(code)
-    .first<CertificateRow>();
-  if (!cert) {
-    return c.json({ error: "ไม่พบข้อมูลเกียรติบัตรสำหรับรหัสตรวจสอบนี้" }, 404);
-  }
-
-  const [student, settings] = await Promise.all([
-    c.env.DB.prepare(
-      "SELECT prefix, first_name, last_name, grade, room, program, target_school FROM students WHERE student_id = ?"
-    )
-      .bind(cert.student_id)
-      .first<Pick<StudentRow, "prefix" | "first_name" | "last_name" | "grade" | "room" | "program" | "target_school">>(),
+  const [studentCert, teacherCert, settings] = await Promise.all([
+    c.env.DB.prepare("SELECT * FROM certificates WHERE UPPER(verify_code) = ?")
+      .bind(code)
+      .first<CertificateRow>(),
+    c.env.DB.prepare("SELECT * FROM teacher_certificates WHERE UPPER(verify_code) = ?")
+      .bind(code)
+      .first<TeacherCertificateRow>(),
     c.env.DB.prepare("SELECT * FROM project_settings WHERE id = 1").first<ProjectSettingsRow>(),
   ]);
 
-  if (!student) {
-    return c.json({ error: "ไม่พบข้อมูลผู้ได้รับเกียรติบัตร" }, 404);
+  const certSettings = {
+    title: settings?.title || "SBY Smart Camp 2026",
+    event_date: settings?.event_date || "วันศุกร์ที่ 11 ธันวาคม พ.ศ. 2569",
+    cert_issue_date: settings?.cert_issue_date || DEFAULT_CERT_SETTINGS.cert_issue_date,
+    cert_signer_name: settings?.cert_signer_name || DEFAULT_CERT_SETTINGS.cert_signer_name,
+    cert_signer_title: settings?.cert_signer_title || DEFAULT_CERT_SETTINGS.cert_signer_title,
+  };
+
+  if (studentCert) {
+    const student = await c.env.DB.prepare(
+      "SELECT prefix, first_name, last_name, grade, room, program, target_school FROM students WHERE student_id = ?"
+    )
+      .bind(studentCert.student_id)
+      .first<Pick<StudentRow, "prefix" | "first_name" | "last_name" | "grade" | "room" | "program" | "target_school">>();
+
+    if (!student) {
+      return c.json({ error: "ไม่พบข้อมูลผู้ได้รับเกียรติบัตร" }, 404);
+    }
+
+    return c.json({
+      valid: true,
+      recipientType: "student",
+      certificate: studentCert,
+      student,
+      teacher: null,
+      settings: certSettings,
+    });
   }
 
-  return c.json({
-    valid: true,
-    certificate: cert,
-    student,
-    settings: {
-      title: settings?.title || "SBY Smart Camp 2026",
-      event_date: settings?.event_date || "วันศุกร์ที่ 11 ธันวาคม พ.ศ. 2569",
-      cert_issue_date: settings?.cert_issue_date || DEFAULT_CERT_SETTINGS.cert_issue_date,
-      cert_signer_name: settings?.cert_signer_name || DEFAULT_CERT_SETTINGS.cert_signer_name,
-      cert_signer_title: settings?.cert_signer_title || DEFAULT_CERT_SETTINGS.cert_signer_title,
-    },
-  });
+  if (teacherCert) {
+    const adminRow = await c.env.DB.prepare("SELECT email, display_name, role FROM admins WHERE LOWER(email) = ?")
+      .bind(teacherCert.email.toLowerCase())
+      .first<{ email: string; display_name: string; role: "superadmin" | "admin" }>();
+
+    if (!adminRow) {
+      return c.json({ error: "ไม่พบข้อมูลครูผู้ได้รับเกียรติบัตร" }, 404);
+    }
+
+    return c.json({
+      valid: true,
+      recipientType: "teacher",
+      certificate: teacherCert,
+      student: null,
+      teacher: adminRow,
+      settings: certSettings,
+    });
+  }
+
+  return c.json({ error: "ไม่พบข้อมูลเกียรติบัตรสำหรับรหัสตรวจสอบนี้" }, 404);
 });

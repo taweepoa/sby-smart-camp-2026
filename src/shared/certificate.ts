@@ -34,10 +34,23 @@ export function formatCertificateNumber(prefix: string, seq: number, year: strin
   return `${cleanPrefix} ${padded}/${cleanYear}`;
 }
 
+export function formatTeacherCertificateNumber(prefix: string, seq: number, year: string): string {
+  const cleanPrefix = (prefix || DEFAULT_CERT_SETTINGS.cert_prefix).trim();
+  const cleanYear = (year || DEFAULT_CERT_SETTINGS.cert_year).trim();
+  const padded = String(Math.max(1, Math.floor(seq))).padStart(4, "0");
+  return `${cleanPrefix} ค${padded}/${cleanYear}`;
+}
+
 export function buildVerifyCode(seq: number, year: string): string {
   const cleanYear = (year || DEFAULT_CERT_SETTINGS.cert_year).replace(/[^0-9A-Za-z]/g, "") || "2569";
   const padded = String(Math.max(1, Math.floor(seq))).padStart(4, "0");
   return `SBY-${cleanYear}-${padded}`;
+}
+
+export function buildTeacherVerifyCode(seq: number, year: string): string {
+  const cleanYear = (year || DEFAULT_CERT_SETTINGS.cert_year).replace(/[^0-9A-Za-z]/g, "") || "2569";
+  const padded = String(Math.max(1, Math.floor(seq))).padStart(4, "0");
+  return `SBY-T-${cleanYear}-${padded}`;
 }
 
 export function buildVerifyUrl(origin: string, verifyCode: string): string {
