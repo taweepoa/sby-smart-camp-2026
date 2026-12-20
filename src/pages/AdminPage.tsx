@@ -34,7 +34,13 @@ import {
   TARGET_SCHOOL_NAMES,
   type ProgramCode,
 } from "../shared/projectData";
-import { buildVerifyUrl, DEFAULT_CERT_SETTINGS, isCertificateEligible } from "../shared/certificate";
+import {
+  buildVerifyUrl,
+  DEFAULT_CERT_SETTINGS,
+  formatCertificateNumber,
+  isCertificateEligible,
+  normalizeStartNumber,
+} from "../shared/certificate";
 import { parseRosterRows, type RosterParseResult } from "../shared/rosterImport";
 import { formatBytes } from "../shared/stats";
 import { apiFetch } from "../lib/api";
@@ -132,10 +138,12 @@ export function AdminPage() {
     is_certificate_enabled: DEFAULT_CERT_SETTINGS.is_certificate_enabled,
     cert_prefix: DEFAULT_CERT_SETTINGS.cert_prefix,
     cert_year: DEFAULT_CERT_SETTINGS.cert_year,
+    cert_start_number: DEFAULT_CERT_SETTINGS.cert_start_number,
     cert_issue_date: DEFAULT_CERT_SETTINGS.cert_issue_date,
     cert_signer_name: DEFAULT_CERT_SETTINGS.cert_signer_name,
     cert_signer_title: DEFAULT_CERT_SETTINGS.cert_signer_title,
   });
+  const [resequencing, setResequencing] = useState(false);
   const [newAdminEmail, setNewAdminEmail] = useState("");
   const [newAdminName, setNewAdminName] = useState("");
 
@@ -187,6 +195,7 @@ export function AdminPage() {
             : DEFAULT_CERT_SETTINGS.is_certificate_enabled,
         cert_prefix: stRes.settings.cert_prefix || DEFAULT_CERT_SETTINGS.cert_prefix,
         cert_year: stRes.settings.cert_year || DEFAULT_CERT_SETTINGS.cert_year,
+        cert_start_number: normalizeStartNumber(stRes.settings.cert_start_number ?? DEFAULT_CERT_SETTINGS.cert_start_number),
         cert_issue_date: stRes.settings.cert_issue_date || DEFAULT_CERT_SETTINGS.cert_issue_date,
         cert_signer_name: stRes.settings.cert_signer_name || DEFAULT_CERT_SETTINGS.cert_signer_name,
         cert_signer_title: stRes.settings.cert_signer_title || DEFAULT_CERT_SETTINGS.cert_signer_title,
@@ -631,31 +640,75 @@ export function AdminPage() {
     }
   };
 
+  const saveSettingsRequest = async () => {
+    await apiFetch("/api/admin/settings", {
+      method: "PUT",
+      body: JSON.stringify({
+        is_submission_open: settingsForm.is_submission_open,
+        is_video_upload_enabled: settingsForm.is_video_upload_enabled,
+        google_client_id: settingsForm.google_client_id,
+        r2_soft_limit_bytes: Math.round(settingsForm.r2_soft_limit_gb * 1024 * 1024 * 1024),
+        max_photos_per_student: settingsForm.max_photos_per_student,
+        max_video_bytes_per_student: settingsForm.max_video_mb_per_student * 1024 * 1024,
+        is_certificate_enabled: settingsForm.is_certificate_enabled,
+        cert_prefix: settingsForm.cert_prefix,
+        cert_year: settingsForm.cert_year,
+        cert_start_number: normalizeStartNumber(settingsForm.cert_start_number),
+        cert_issue_date: settingsForm.cert_issue_date,
+        cert_signer_name: settingsForm.cert_signer_name,
+        cert_signer_title: settingsForm.cert_signer_title,
+      }),
+    });
+  };
+
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await apiFetch("/api/admin/settings", {
-        method: "PUT",
-        body: JSON.stringify({
-          is_submission_open: settingsForm.is_submission_open,
-          is_video_upload_enabled: settingsForm.is_video_upload_enabled,
-          google_client_id: settingsForm.google_client_id,
-          r2_soft_limit_bytes: Math.round(settingsForm.r2_soft_limit_gb * 1024 * 1024 * 1024),
-          max_photos_per_student: settingsForm.max_photos_per_student,
-          max_video_bytes_per_student: settingsForm.max_video_mb_per_student * 1024 * 1024,
-          is_certificate_enabled: settingsForm.is_certificate_enabled,
-          cert_prefix: settingsForm.cert_prefix,
-          cert_year: settingsForm.cert_year,
-          cert_issue_date: settingsForm.cert_issue_date,
-          cert_signer_name: settingsForm.cert_signer_name,
-          cert_signer_title: settingsForm.cert_signer_title,
-        }),
-      });
+      await saveSettingsRequest();
       await refreshAuth();
       await loadStorageAndDocs();
       setFeedback({ type: "success", text: "บันทึกการตั้งค่าระบบเรียบร้อยแล้ว" });
     } catch (err) {
       setFeedback({ type: "error", text: err instanceof Error ? err.message : "บันทึกการตั้งค่าไม่สำเร็จ" });
+    }
+  };
+
+  const handleResequenceCertificates = async () => {
+    const startNum = normalizeStartNumber(settingsForm.cert_start_number);
+    const teacherCnt = admins.length;
+    const previewTeacherStart = formatCertificateNumber(settingsForm.cert_prefix, startNum, settingsForm.cert_year);
+    const previewStudentStart = formatCertificateNumber(
+      settingsForm.cert_prefix,
+      startNum + teacherCnt,
+      settingsForm.cert_year
+    );
+    const confirmed = window.confirm(
+      `ยืนยันบันทึกค่าตั้งค่าและจัดเรียงเลขที่เกียรติบัตรทั้งหมดใหม่?\n\n` +
+        `• ครูผู้ร่วมดำเนินการ (${teacherCnt} ท่าน): เริ่มที่ ${previewTeacherStart}\n` +
+        `• นักเรียนจิตอาสา: เริ่มต่อที่ ${previewStudentStart}\n\n` +
+        `เลขที่และรหัส QR ของเกียรติบัตรที่เคยออกแล้วทั้งหมดจะถูกปรับให้ตรงตามหมายเลขอนุมัติใหม่นี้`
+    );
+    if (!confirmed) return;
+    setResequencing(true);
+    setFeedback(null);
+    try {
+      await saveSettingsRequest();
+      const res = await apiFetch<{
+        teacherCount: number;
+        studentCount: number;
+        teacherFirstNumber: string | null;
+        teacherLastNumber: string | null;
+        nextStudentNumber: string;
+      }>("/api/admin/certificates/resequence", { method: "POST" });
+      await Promise.all([loadStorageAndDocs(), loadAdmins(), loadStudents()]);
+      setFeedback({
+        type: "success",
+        text: `จัดเรียงเลขที่เกียรติบัตรใหม่เรียบร้อย: ครู ${res.teacherCount} ท่าน (${res.teacherFirstNumber} – ${res.teacherLastNumber}), นักเรียนเริ่มที่ ${res.nextStudentNumber} (อัปเดตนักเรียนที่ออกแล้ว ${res.studentCount} คน)`,
+      });
+    } catch (err) {
+      setFeedback({ type: "error", text: err instanceof Error ? err.message : "จัดเรียงเลขที่เกียรติบัตรใหม่ไม่สำเร็จ" });
+    } finally {
+      setResequencing(false);
     }
   };
 
@@ -1209,13 +1262,26 @@ export function AdminPage() {
                   />
                 </label>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">คำนำหน้าเลขที่เกียรติบัตร</label>
                   <input
                     value={settingsForm.cert_prefix}
                     onChange={(e) => setSettingsForm((p) => ({ ...p, cert_prefix: e.target.value }))}
                     className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">หมายเลขเริ่มต้น</label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="999999"
+                    value={settingsForm.cert_start_number}
+                    onChange={(e) =>
+                      setSettingsForm((p) => ({ ...p, cert_start_number: Math.max(1, Number(e.target.value) || 1) }))
+                    }
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-mono"
                   />
                 </div>
                 <div>
@@ -1226,6 +1292,36 @@ export function AdminPage() {
                     className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
                   />
                 </div>
+              </div>
+              <div className="rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs text-slate-700 space-y-1">
+                <p>
+                  <strong>ตัวอย่างเลขที่ครู ({admins.length} ท่าน):</strong>{" "}
+                  <span className="font-mono text-blue-900">
+                    {formatCertificateNumber(
+                      settingsForm.cert_prefix,
+                      normalizeStartNumber(settingsForm.cert_start_number),
+                      settingsForm.cert_year
+                    )}
+                    {admins.length > 1
+                      ? ` – ${formatCertificateNumber(
+                          settingsForm.cert_prefix,
+                          normalizeStartNumber(settingsForm.cert_start_number) + admins.length - 1,
+                          settingsForm.cert_year
+                        )}`
+                      : ""}
+                  </span>
+                </p>
+                <p>
+                  <strong>ตัวอย่างเลขที่นักเรียน (เริ่มต่อจากครู):</strong>{" "}
+                  <span className="font-mono text-emerald-800">
+                    {formatCertificateNumber(
+                      settingsForm.cert_prefix,
+                      normalizeStartNumber(settingsForm.cert_start_number) + admins.length,
+                      settingsForm.cert_year
+                    )}{" "}
+                    เป็นต้นไป
+                  </span>
+                </p>
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">ข้อความวันที่ออกเกียรติบัตร</label>
@@ -1252,6 +1348,19 @@ export function AdminPage() {
                     className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
                   />
                 </div>
+              </div>
+              <div className="pt-1 border-t border-amber-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <p className="text-[11px] text-amber-900">
+                  เมื่อได้รับอนุมัติเลขที่จริงจากฝ่ายวิชาการ ให้กรอกหมายเลขเริ่มต้นด้านบนแล้วกดปุ่มนี้เพื่ออัปเดตเลขที่ทั้งหมดให้ตรงกัน
+                </p>
+                <button
+                  type="button"
+                  disabled={resequencing}
+                  onClick={() => void handleResequenceCertificates()}
+                  className="shrink-0 rounded-xl border border-amber-400 bg-amber-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-amber-700 disabled:opacity-50 transition"
+                >
+                  {resequencing ? "กำลังจัดเรียง..." : "บันทึกและจัดเรียงเลขที่ทั้งหมดใหม่"}
+                </button>
               </div>
             </div>
 

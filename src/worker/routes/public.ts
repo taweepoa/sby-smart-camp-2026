@@ -43,6 +43,7 @@ publicRoutes.get("/overview", async (c) => {
           is_certificate_enabled: (settings.is_certificate_enabled ?? 1) === 1,
           cert_prefix: settings.cert_prefix || DEFAULT_CERT_SETTINGS.cert_prefix,
           cert_year: settings.cert_year || DEFAULT_CERT_SETTINGS.cert_year,
+          cert_start_number: settings.cert_start_number ?? DEFAULT_CERT_SETTINGS.cert_start_number,
           cert_issue_date: settings.cert_issue_date || DEFAULT_CERT_SETTINGS.cert_issue_date,
           cert_signer_name: settings.cert_signer_name || DEFAULT_CERT_SETTINGS.cert_signer_name,
           cert_signer_title: settings.cert_signer_title || DEFAULT_CERT_SETTINGS.cert_signer_title,

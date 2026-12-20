@@ -118,7 +118,8 @@ app.get("/api/auth/google/login", async (c) => {
   authUrl.searchParams.set("redirect_uri", redirectUri);
   authUrl.searchParams.set("response_type", "code");
   authUrl.searchParams.set("scope", "openid email profile");
-  authUrl.searchParams.set("hd", c.env.SCHOOL_DOMAIN || "sby.ac.th");
+  // Do NOT pass `hd` to Google OAuth because Safari on iOS/iPadOS with multiple accounts
+  // can throw Google 500 errors; backend finalizeGoogleSignIn strictly enforces @sby.ac.th.
   authUrl.searchParams.set("prompt", "select_account");
   authUrl.searchParams.set("state", state);
   return c.redirect(authUrl.toString());

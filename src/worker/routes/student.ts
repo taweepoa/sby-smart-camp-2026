@@ -5,11 +5,13 @@ import {
   buildTeacherVerifyCode,
   buildVerifyCode,
   computeNextStudentCertSeq,
+  computeTeacherPreferredSeq,
   DEFAULT_CERT_SETTINGS,
   formatCertificateNumber,
   formatTeacherCertificateNumber,
   isCertificateEligible,
   isRecordCompletedForCert,
+  normalizeStartNumber,
 } from "../../shared/certificate";
 import { requireAuth } from "../auth";
 import type {
@@ -30,6 +32,7 @@ export function resolveCertSettings(settings: ProjectSettingsRow | null) {
     is_certificate_enabled: (settings?.is_certificate_enabled ?? 1) === 1,
     cert_prefix: settings?.cert_prefix || DEFAULT_CERT_SETTINGS.cert_prefix,
     cert_year: settings?.cert_year || DEFAULT_CERT_SETTINGS.cert_year,
+    cert_start_number: normalizeStartNumber(settings?.cert_start_number ?? DEFAULT_CERT_SETTINGS.cert_start_number),
     cert_issue_date: settings?.cert_issue_date || DEFAULT_CERT_SETTINGS.cert_issue_date,
     cert_signer_name: settings?.cert_signer_name || DEFAULT_CERT_SETTINGS.cert_signer_name,
     cert_signer_title: settings?.cert_signer_title || DEFAULT_CERT_SETTINGS.cert_signer_title,
@@ -59,7 +62,8 @@ export async function ensureStudentCertificate(
     const nextSeq = computeNextStudentCertSeq(
       adminCountRow?.cnt ?? 0,
       maxTeacherRow?.max_seq ?? 0,
-      maxStudentRow?.max_seq ?? 0
+      maxStudentRow?.max_seq ?? 0,
+      cfg.cert_start_number
     );
     const certNumber = formatCertificateNumber(cfg.cert_prefix, nextSeq, cfg.cert_year);
     const verifyCode = buildVerifyCode(nextSeq, cfg.cert_year);
@@ -103,12 +107,12 @@ export async function ensureTeacherCertificate(
   const cfg = resolveCertSettings(settings);
   const now = new Date().toISOString();
 
-  // Preferred sequence matches the teacher's exact 1-based position in the Admins roster (1..11)
+  // Preferred sequence matches the teacher's exact position starting from cert_start_number
   const adminsRes = await db
     .prepare("SELECT LOWER(email) AS email FROM admins ORDER BY role DESC, created_at ASC")
     .all<{ email: string }>();
   const rosterIndex = adminsRes.results.findIndex((a) => a.email === normEmail);
-  const preferredSeq = rosterIndex >= 0 ? rosterIndex + 1 : null;
+  const preferredSeq = rosterIndex >= 0 ? computeTeacherPreferredSeq(rosterIndex, cfg.cert_start_number) : null;
 
   for (let attempt = 0; attempt < 5; attempt++) {
     let nextSeq: number;
@@ -124,14 +128,14 @@ export async function ensureTeacherCertificate(
           db.prepare("SELECT COALESCE(MAX(cert_seq), 0) AS max_seq FROM teacher_certificates").first<{ max_seq: number }>(),
           db.prepare("SELECT COALESCE(MAX(cert_seq), 0) AS max_seq FROM certificates").first<{ max_seq: number }>(),
         ]);
-        nextSeq = Math.max(maxTeacherRow?.max_seq ?? 0, maxStudentRow?.max_seq ?? 0) + 1;
+        nextSeq = Math.max(cfg.cert_start_number - 1, maxTeacherRow?.max_seq ?? 0, maxStudentRow?.max_seq ?? 0) + 1;
       }
     } else {
       const [maxTeacherRow, maxStudentRow] = await Promise.all([
         db.prepare("SELECT COALESCE(MAX(cert_seq), 0) AS max_seq FROM teacher_certificates").first<{ max_seq: number }>(),
         db.prepare("SELECT COALESCE(MAX(cert_seq), 0) AS max_seq FROM certificates").first<{ max_seq: number }>(),
       ]);
-      nextSeq = Math.max(maxTeacherRow?.max_seq ?? 0, maxStudentRow?.max_seq ?? 0) + 1;
+      nextSeq = Math.max(cfg.cert_start_number - 1, maxTeacherRow?.max_seq ?? 0, maxStudentRow?.max_seq ?? 0) + 1;
     }
 
     const certNumber = formatTeacherCertificateNumber(cfg.cert_prefix, nextSeq, cfg.cert_year);

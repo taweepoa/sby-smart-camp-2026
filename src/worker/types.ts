@@ -39,6 +39,7 @@ export interface ProjectSettingsRow {
   is_certificate_enabled?: number;
   cert_prefix?: string;
   cert_year?: string;
+  cert_start_number?: number;
   cert_issue_date?: string;
   cert_signer_name?: string;
   cert_signer_title?: string;

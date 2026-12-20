@@ -2,6 +2,7 @@ export interface CertificateSettings {
   is_certificate_enabled: boolean;
   cert_prefix: string;
   cert_year: string;
+  cert_start_number: number;
   cert_issue_date: string;
   cert_signer_name: string;
   cert_signer_title: string;
@@ -11,10 +12,17 @@ export const DEFAULT_CERT_SETTINGS: CertificateSettings = {
   is_certificate_enabled: true,
   cert_prefix: "สญ.กพผ.",
   cert_year: "2569",
+  cert_start_number: 1,
   cert_issue_date: "ให้ไว้ ณ วันที่ 11 ธันวาคม พ.ศ. 2569",
   cert_signer_name: "นายประดิษฐ์ วังพฤกษ์",
   cert_signer_title: "ผู้อำนวยการโรงเรียนส่วนบุญโญปถัมภ์ ลำพูน",
 };
+
+export function normalizeStartNumber(val: unknown): number {
+  const n = Number(val);
+  if (!Number.isFinite(n) || n < 1) return 1;
+  return Math.min(999999, Math.floor(n));
+}
 
 export function isRecordCompletedForCert(status: string | null | undefined): boolean {
   return status === "submitted" || status === "reviewed";
@@ -48,12 +56,19 @@ export function buildTeacherVerifyCode(seq: number, year: string): string {
   return buildVerifyCode(seq, year);
 }
 
+export function computeTeacherPreferredSeq(rosterIndex: number, startNumber = 1): number {
+  return normalizeStartNumber(startNumber) + Math.max(0, Math.floor(rosterIndex));
+}
+
 export function computeNextStudentCertSeq(
   adminCount: number,
   maxTeacherSeq: number,
-  maxStudentSeq: number
+  maxStudentSeq: number,
+  startNumber = 1
 ): number {
-  return Math.max(adminCount, maxTeacherSeq, maxStudentSeq) + 1;
+  const start = normalizeStartNumber(startNumber);
+  const teacherReservedEnd = start + Math.max(0, Math.floor(adminCount)) - 1;
+  return Math.max(teacherReservedEnd, maxTeacherSeq, maxStudentSeq) + 1;
 }
 
 export function buildVerifyUrl(origin: string, verifyCode: string): string {

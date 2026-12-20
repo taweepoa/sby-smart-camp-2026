@@ -1,7 +1,15 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { normalizeEmail, parseAdminEmailList, type VideoLinkItem } from "../../shared/authRules";
-import { DEFAULT_CERT_SETTINGS, isCertificateEligible } from "../../shared/certificate";
+import {
+  buildTeacherVerifyCode,
+  buildVerifyCode,
+  DEFAULT_CERT_SETTINGS,
+  formatCertificateNumber,
+  formatTeacherCertificateNumber,
+  isCertificateEligible,
+  normalizeStartNumber,
+} from "../../shared/certificate";
 import { R2_FREE_TIER_LIMIT_BYTES } from "../../shared/projectData";
 import { requireAdmin, requireSuperAdmin } from "../auth";
 import { ensureStudentCertificate, ensureTeacherCertificate, resolveCertSettings } from "./student";
@@ -50,6 +58,7 @@ const settingsSchema = z.object({
   is_certificate_enabled: z.boolean().optional(),
   cert_prefix: z.string().trim().min(1).max(60).optional(),
   cert_year: z.string().trim().min(1).max(20).optional(),
+  cert_start_number: z.number().int().min(1).max(999999).optional(),
   cert_issue_date: z.string().trim().min(1).max(150).optional(),
   cert_signer_name: z.string().trim().min(1).max(150).optional(),
   cert_signer_title: z.string().trim().min(1).max(200).optional(),
@@ -522,6 +531,7 @@ adminRoutes.put("/settings", async (c) => {
       is_certificate_enabled = ?,
       cert_prefix = ?,
       cert_year = ?,
+      cert_start_number = ?,
       cert_issue_date = ?,
       cert_signer_name = ?,
       cert_signer_title = ?,
@@ -538,6 +548,9 @@ adminRoutes.put("/settings", async (c) => {
       d.is_certificate_enabled !== undefined ? (d.is_certificate_enabled ? 1 : 0) : (existing.is_certificate_enabled ?? 1),
       d.cert_prefix ?? existing.cert_prefix ?? DEFAULT_CERT_SETTINGS.cert_prefix,
       d.cert_year ?? existing.cert_year ?? DEFAULT_CERT_SETTINGS.cert_year,
+      d.cert_start_number !== undefined
+        ? normalizeStartNumber(d.cert_start_number)
+        : normalizeStartNumber(existing.cert_start_number ?? DEFAULT_CERT_SETTINGS.cert_start_number),
       d.cert_issue_date ?? existing.cert_issue_date ?? DEFAULT_CERT_SETTINGS.cert_issue_date,
       d.cert_signer_name ?? existing.cert_signer_name ?? DEFAULT_CERT_SETTINGS.cert_signer_name,
       d.cert_signer_title ?? existing.cert_signer_title ?? DEFAULT_CERT_SETTINGS.cert_signer_title,
@@ -547,6 +560,73 @@ adminRoutes.put("/settings", async (c) => {
 
   const updated = await c.env.DB.prepare("SELECT * FROM project_settings WHERE id = 1").first<ProjectSettingsRow>();
   return c.json({ settings: updated });
+});
+
+adminRoutes.post("/certificates/resequence", async (c) => {
+  const [settings, adminsRes, existingTeacherCertsRes, existingStudentCertsRes] = await Promise.all([
+    c.env.DB.prepare("SELECT * FROM project_settings WHERE id = 1").first<ProjectSettingsRow>(),
+    c.env.DB.prepare("SELECT LOWER(email) AS email FROM admins ORDER BY role DESC, created_at ASC").all<{
+      email: string;
+    }>(),
+    c.env.DB.prepare("SELECT LOWER(email) AS email, issued_at FROM teacher_certificates").all<{
+      email: string;
+      issued_at: string;
+    }>(),
+    c.env.DB.prepare("SELECT student_id, issued_at FROM certificates ORDER BY cert_seq ASC, issued_at ASC").all<{
+      student_id: string;
+      issued_at: string;
+    }>(),
+  ]);
+
+  const cfg = resolveCertSettings(settings);
+  const start = cfg.cert_start_number;
+  const now = new Date().toISOString();
+  const prevTeacherIssued = new Map(existingTeacherCertsRes.results.map((r) => [r.email, r.issued_at]));
+
+  const statements: D1PreparedStatement[] = [
+    c.env.DB.prepare("DELETE FROM teacher_certificates"),
+    c.env.DB.prepare("DELETE FROM certificates"),
+  ];
+
+  const admins = adminsRes.results;
+  for (let i = 0; i < admins.length; i++) {
+    const seq = start + i;
+    const certNumber = formatTeacherCertificateNumber(cfg.cert_prefix, seq, cfg.cert_year);
+    const verifyCode = buildTeacherVerifyCode(seq, cfg.cert_year);
+    const issuedAt = prevTeacherIssued.get(admins[i].email) || now;
+    statements.push(
+      c.env.DB.prepare(
+        "INSERT INTO teacher_certificates (email, cert_seq, cert_number, verify_code, issued_at) VALUES (?, ?, ?, ?, ?)"
+      ).bind(admins[i].email, seq, certNumber, verifyCode, issuedAt)
+    );
+  }
+
+  const studentStartSeq = start + admins.length;
+  const students = existingStudentCertsRes.results;
+  for (let i = 0; i < students.length; i++) {
+    const seq = studentStartSeq + i;
+    const certNumber = formatCertificateNumber(cfg.cert_prefix, seq, cfg.cert_year);
+    const verifyCode = buildVerifyCode(seq, cfg.cert_year);
+    statements.push(
+      c.env.DB.prepare(
+        "INSERT INTO certificates (student_id, cert_seq, cert_number, verify_code, issued_at) VALUES (?, ?, ?, ?, ?)"
+      ).bind(students[i].student_id, seq, certNumber, verifyCode, students[i].issued_at || now)
+    );
+  }
+
+  await c.env.DB.batch(statements);
+
+  return c.json({
+    ok: true,
+    startNumber: start,
+    teacherCount: admins.length,
+    studentCount: students.length,
+    teacherFirstNumber: admins.length ? formatCertificateNumber(cfg.cert_prefix, start, cfg.cert_year) : null,
+    teacherLastNumber: admins.length
+      ? formatCertificateNumber(cfg.cert_prefix, start + admins.length - 1, cfg.cert_year)
+      : null,
+    nextStudentNumber: formatCertificateNumber(cfg.cert_prefix, studentStartSeq, cfg.cert_year),
+  });
 });
 
 adminRoutes.get("/documents", async (c) => {
