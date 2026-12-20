@@ -430,8 +430,9 @@ function StudentRecordPages({
                         }}
                       />
                     </div>
-                    <div style={{ padding: "5px 8px", fontSize: "11px", color: "#334155", lineHeight: 1.35 }}>
-                      <strong>ภาพที่ {pIdx + 1}:</strong> {p.caption || p.original_name}
+                    <div style={{ padding: "6px 8px", fontSize: "11px", color: "#334155", lineHeight: 1.4, textAlign: "center" }}>
+                      <strong>ภาพที่ {pIdx + 1}</strong>
+                      {p.caption?.trim() ? `: ${p.caption.trim()}` : ""}
                     </div>
                   </div>
                 ))}
@@ -820,8 +821,8 @@ export function ProjectSummaryPdfView({ data }: { data: DashboardSummary }) {
                     }}
                   />
                 </div>
-                <div style={{ padding: "5px 8px", fontSize: "11px", color: "#334155" }}>
-                  <strong>{p.program}</strong> · {p.caption || p.targetSchool.replace("โรงเรียน", "รร.")}
+                <div style={{ padding: "5px 8px", fontSize: "11px", color: "#334155", textAlign: "center" }}>
+                  <strong>{p.program}</strong> · {p.caption?.trim() || p.targetSchool.replace("โรงเรียน", "รร.")}
                 </div>
               </div>
             ))}

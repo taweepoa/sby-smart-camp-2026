@@ -65,6 +65,7 @@ export function StudentRecordPage({ onNavigate }: { onNavigate?: (page: PageRout
   const [saving, setSaving] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [savedCaptionId, setSavedCaptionId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   // Booklet / PDF export state
@@ -162,6 +163,16 @@ export function StudentRecordPage({ onNavigate }: { onNavigate?: (page: PageRout
     setSaving(true);
     setFeedback(null);
     try {
+      // Ensure any edited photo/video captions are saved to D1 alongside the record
+      await Promise.all(
+        media.map((m) =>
+          apiFetch(`/api/media/${m.id}`, {
+            method: "PATCH",
+            body: JSON.stringify({ caption: m.caption || "" }),
+          }).catch(() => {})
+        )
+      );
+
       const res = await apiFetch<{ record: ActivityRecord }>("/api/student/record", {
         method: "PUT",
         body: JSON.stringify({
@@ -211,7 +222,7 @@ export function StudentRecordPage({ onNavigate }: { onNavigate?: (page: PageRout
         const fd = new FormData();
         fd.append("file", compressed.file);
         fd.append("mediaType", "photo");
-        fd.append("caption", raw.name.replace(/\.[^.]+$/, ""));
+        fd.append("caption", "");
         fd.append("studentId", activeStudent.student_id);
         const res = await apiFetch<{ media: MediaFile }>("/api/media/upload", {
           method: "POST",
@@ -220,7 +231,10 @@ export function StudentRecordPage({ onNavigate }: { onNavigate?: (page: PageRout
         setMedia((prev) => [...prev, res.media]);
         currentCount++;
       }
-      setFeedback({ type: "success", text: "อัปโหลดภาพถ่ายกิจกรรมไปยัง Cloudflare R2 เรียบร้อยแล้ว (บีบอัดอัตโนมัติ)" });
+      setFeedback({
+        type: "success",
+        text: "อัปโหลดภาพถ่ายเรียบร้อยแล้ว — สามารถพิมพ์คำบรรยายใต้ภาพแต่ละรูปเพื่อแสดงในเอกสาร PDF ได้ทันที",
+      });
     } catch (err) {
       setFeedback({ type: "error", text: err instanceof Error ? err.message : "อัปโหลดภาพไม่สำเร็จ" });
     } finally {
@@ -260,6 +274,10 @@ export function StudentRecordPage({ onNavigate }: { onNavigate?: (page: PageRout
         method: "PATCH",
         body: JSON.stringify({ caption }),
       });
+      setSavedCaptionId(id);
+      window.setTimeout(() => {
+        setSavedCaptionId((cur) => (cur === id ? null : cur));
+      }, 1800);
     } catch {
       // silent retry on next edit
     }
@@ -713,8 +731,8 @@ export function StudentRecordPage({ onNavigate }: { onNavigate?: (page: PageRout
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {photos.map((p, idx) => (
                   <div key={p.id} className="rounded-xl border border-slate-200 overflow-hidden bg-slate-50 flex flex-col">
-                    <div className="relative h-44 bg-slate-200">
-                      <img src={p.url} alt={p.caption || `ภาพที่ ${idx + 1}`} className="h-full w-full object-cover" />
+                    <div className="relative h-44 bg-slate-100 flex items-center justify-center">
+                      <img src={p.url} alt={p.caption || `ภาพที่ ${idx + 1}`} className="h-full w-full object-contain" />
                       <button
                         onClick={() => void handleDeleteMedia(p.id)}
                         className="absolute right-2 top-2 rounded-lg bg-slate-900/70 p-1.5 text-white hover:bg-rose-600 transition"
@@ -726,13 +744,22 @@ export function StudentRecordPage({ onNavigate }: { onNavigate?: (page: PageRout
                         {formatBytes(p.size_bytes)}
                       </span>
                     </div>
-                    <div className="p-2.5">
+                    <div className="p-2.5 space-y-1">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <label className="font-semibold text-slate-700">คำบรรยายภาพที่ {idx + 1}</label>
+                        {savedCaptionId === p.id ? (
+                          <span className="text-emerald-600 font-medium">บันทึกแล้ว ✓</span>
+                        ) : (
+                          <span className="text-slate-400">แสดงใน PDF</span>
+                        )}
+                      </div>
                       <input
                         value={p.caption}
+                        maxLength={250}
                         onChange={(e) => setMedia((prev) => prev.map((m) => (m.id === p.id ? { ...m, caption: e.target.value } : m)))}
                         onBlur={(e) => void handleCaptionUpdate(p.id, e.target.value)}
-                        placeholder={`คำบรรยายภาพที่ ${idx + 1}`}
-                        className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs focus:border-blue-500 focus:outline-none"
+                        placeholder={`พิมพ์คำบรรยายภาพที่ ${idx + 1} เช่น บรรยากาศกิจกรรมฐาน...`}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
                       />
                     </div>
                   </div>

@@ -1674,8 +1674,10 @@ export function AdminPage() {
                       {inspectData.media.map((m) =>
                         m.media_type === "photo" ? (
                           <div key={m.id} className="rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
-                            <img src={m.url} alt={m.caption} className="h-36 w-full object-cover" />
-                            <p className="p-2 text-[11px] text-slate-600">{m.caption || m.original_name}</p>
+                            <img src={m.url} alt={m.caption || "ภาพถ่ายกิจกรรม"} className="h-36 w-full object-contain bg-slate-100" />
+                            <p className="p-2 text-[11px] text-slate-700">
+                              {m.caption?.trim() || "— ยังไม่ได้ระบุคำบรรยายภาพ —"}
+                            </p>
                           </div>
                         ) : (
                           <div key={m.id} className="rounded-xl border border-violet-200 bg-violet-50 p-2 sm:col-span-2">
