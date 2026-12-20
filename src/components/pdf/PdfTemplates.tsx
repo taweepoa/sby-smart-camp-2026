@@ -402,12 +402,32 @@ function StudentRecordPages({
                       backgroundColor: "#f8fafc",
                     }}
                   >
-                    <div style={{ height: photos.length <= 2 ? "220px" : photos.length <= 4 ? "175px" : "140px", backgroundColor: "#e2e8f0", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                    <div
+                      className="pdf-photo-frame"
+                      style={{
+                        height: photos.length <= 2 ? "220px" : photos.length <= 4 ? "175px" : "140px",
+                        width: "100%",
+                        backgroundColor: "#f1f5f9",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        overflow: "hidden",
+                        padding: "4px",
+                      }}
+                    >
                       <img
                         src={p.url}
                         alt={p.caption || `ภาพที่ ${pIdx + 1}`}
                         crossOrigin="anonymous"
-                        style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                        className="pdf-preserve-aspect"
+                        style={{
+                          maxWidth: "100%",
+                          maxHeight: "100%",
+                          width: "auto",
+                          height: "auto",
+                          display: "block",
+                          borderRadius: "4px",
+                        }}
                       />
                     </div>
                     <div style={{ padding: "5px 8px", fontSize: "11px", color: "#334155", lineHeight: 1.35 }}>
@@ -772,12 +792,34 @@ export function ProjectSummaryPdfView({ data }: { data: DashboardSummary }) {
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "28px" }}>
             {samplePhotos.slice(0, 6).map((p) => (
               <div key={p.id} style={{ border: "1px solid #cbd5e1", borderRadius: "8px", overflow: "hidden", backgroundColor: "#f8fafc" }}>
-                <img
-                  src={p.url}
-                  alt={p.caption || "ภาพกิจกรรม"}
-                  crossOrigin="anonymous"
-                  style={{ width: "100%", height: "170px", objectFit: "cover" }}
-                />
+                <div
+                  className="pdf-photo-frame"
+                  style={{
+                    height: "170px",
+                    width: "100%",
+                    backgroundColor: "#f1f5f9",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    overflow: "hidden",
+                    padding: "4px",
+                  }}
+                >
+                  <img
+                    src={p.url}
+                    alt={p.caption || "ภาพกิจกรรม"}
+                    crossOrigin="anonymous"
+                    className="pdf-preserve-aspect"
+                    style={{
+                      maxWidth: "100%",
+                      maxHeight: "100%",
+                      width: "auto",
+                      height: "auto",
+                      display: "block",
+                      borderRadius: "4px",
+                    }}
+                  />
+                </div>
                 <div style={{ padding: "5px 8px", fontSize: "11px", color: "#334155" }}>
                   <strong>{p.program}</strong> · {p.caption || p.targetSchool.replace("โรงเรียน", "รร.")}
                 </div>

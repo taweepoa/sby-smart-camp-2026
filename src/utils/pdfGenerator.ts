@@ -70,6 +70,29 @@ export async function exportA4PagesToPdf(
     const pageId = `sby-pdf-page-${i}`;
     pageEl.setAttribute("data-pdf-capture-id", pageId);
 
+    // Pre-compute exact aspect-ratio pixel dimensions for every photo inside this page
+    // because html2canvas 1.4.x ignores CSS object-fit and can stretch auto-sized images inside flex boxes.
+    const exactImageDims = new Map<string, { w: number; h: number }>();
+    pageEl.querySelectorAll<HTMLImageElement>("img.pdf-preserve-aspect").forEach((img, idx) => {
+      const dimId = `sby-img-${i}-${idx}`;
+      img.setAttribute("data-pdf-img-id", dimId);
+      const natW = img.naturalWidth;
+      const natH = img.naturalHeight;
+      const frame = img.closest<HTMLElement>(".pdf-photo-frame") || img.parentElement;
+      if (natW > 0 && natH > 0 && frame) {
+        const cs = window.getComputedStyle(frame);
+        const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+        const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+        const maxW = Math.max(10, (frame.clientWidth || 320) - padX);
+        const maxH = Math.max(10, (frame.clientHeight || 160) - padY);
+        const ratio = Math.min(maxW / natW, maxH / natH);
+        exactImageDims.set(dimId, {
+          w: Math.max(1, Math.round(natW * ratio)),
+          h: Math.max(1, Math.round(natH * ratio)),
+        });
+      }
+    });
+
     const canvas = await html2canvas(pageEl, {
       scale: 2,
       useCORS: true,
@@ -129,9 +152,25 @@ export async function exportA4PagesToPdf(
             el.style.margin = "0";
           }
         });
+
+        // Apply exact pixel width/height matching natural aspect ratio so html2canvas never distorts photos
+        clonedDoc.querySelectorAll<HTMLImageElement>("img[data-pdf-img-id]").forEach((img) => {
+          const dimId = img.getAttribute("data-pdf-img-id") || "";
+          const dim = exactImageDims.get(dimId);
+          if (dim) {
+            img.style.width = `${dim.w}px`;
+            img.style.height = `${dim.h}px`;
+            img.style.maxWidth = "none";
+            img.style.maxHeight = "none";
+            img.style.objectFit = "fill";
+          }
+        });
       },
     });
     pageEl.removeAttribute("data-pdf-capture-id");
+    pageEl.querySelectorAll<HTMLImageElement>("img[data-pdf-img-id]").forEach((img) => {
+      img.removeAttribute("data-pdf-img-id");
+    });
 
     const imgData = canvas.toDataURL("image/jpeg", 0.92);
     if (i > 0) pdf.addPage("a4", "portrait");
