@@ -253,20 +253,25 @@ export function CertificateTemplate({
                 textAlign: "center",
                 position: "relative",
                 zIndex: 2,
-                marginTop: "2px",
+                marginTop: "-4px",
               }}
             >
-              <div style={{ fontSize: "17px", fontWeight: 500, color: "#334155", lineHeight: 1.4 }}>
+              <div
+                className="cert-citation-lead"
+                style={{ fontSize: "17px", fontWeight: 500, color: "#334155", lineHeight: 1.4 }}
+              >
                 ขอมอบเกียรติบัตรฉบับนี้ให้ไว้เพื่อแสดงว่า
               </div>
 
               <div
+                className="cert-recipient-name"
                 style={{
                   fontSize: "36px",
                   fontWeight: 700,
                   color: "#0f2454",
-                  marginTop: "6px",
-                  lineHeight: 1.38,
+                  marginTop: "2px",
+                  paddingBottom: "8px",
+                  lineHeight: 1.4,
                   letterSpacing: "0.01em",
                 }}
               >
@@ -278,7 +283,7 @@ export function CertificateTemplate({
                 style={{
                   width: "340px",
                   height: "3px",
-                  margin: "10px auto 12px auto",
+                  margin: "8px auto 11px auto",
                   background: "linear-gradient(90deg, transparent 0%, #c89b3c 20%, #eab308 50%, #c89b3c 80%, transparent 100%)",
                   borderRadius: "2px",
                 }}

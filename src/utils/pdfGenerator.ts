@@ -219,7 +219,7 @@ async function captureSingleCertElement(target: HTMLElement): Promise<HTMLCanvas
             top: 0 !important;
             z-index: 1 !important;
           }
-          /* Compensate for html2canvas 1.4 Thai baseline downward offset inside bordered badges */
+          /* Compensate for html2canvas 1.4 Thai baseline downward offset */
           .cert-number-badge-text {
             position: relative !important;
             top: -5px !important;
@@ -227,6 +227,14 @@ async function captureSingleCertElement(target: HTMLElement): Promise<HTMLCanvas
           .cert-star-badge-text {
             position: relative !important;
             top: -4px !important;
+          }
+          .cert-citation-lead {
+            position: relative !important;
+            top: -6px !important;
+          }
+          .cert-recipient-name {
+            position: relative !important;
+            top: -10px !important;
           }
         `;
         clonedDoc.head.appendChild(safeStyle);
