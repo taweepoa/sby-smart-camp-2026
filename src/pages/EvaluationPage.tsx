@@ -1,18 +1,21 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, ClipboardCheck, LogIn, AlertCircle, Save } from "lucide-react";
+import { CheckCircle2, ClipboardCheck, LogIn, AlertCircle, Save, Award, ArrowRight } from "lucide-react";
 import { EVALUATION_DIMENSIONS, EVALUATION_QUESTIONS, RATING_LABELS } from "../shared/projectData";
+import { isRecordCompletedForCert } from "../shared/certificate";
 import { apiFetch } from "../lib/api";
 import { useAuth } from "../contexts/AuthContext";
-import type { EvaluationData } from "../types/app";
+import type { PageRoute } from "../components/Navbar";
+import type { EvaluationData, StudentInfo } from "../types/app";
 
 type ScoreKey = (typeof EVALUATION_QUESTIONS)[number]["key"];
 
-export function EvaluationPage() {
+export function EvaluationPage({ onNavigate }: { onNavigate?: (page: PageRoute) => void }) {
   const { user, openLoginModal } = useAuth();
   const [scores, setScores] = useState<Partial<Record<ScoreKey, number>>>({});
   const [topLearning, setTopLearning] = useState("");
   const [improvementSuggestion, setImprovementSuggestion] = useState("");
   const [existing, setExisting] = useState<EvaluationData | null>(null);
+  const [hasSubmittedRecord, setHasSubmittedRecord] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -20,8 +23,9 @@ export function EvaluationPage() {
   useEffect(() => {
     if (!user?.student) return;
     setLoading(true);
-    apiFetch<{ evaluation: EvaluationData | null }>("/api/student/me")
+    apiFetch<{ student: StudentInfo | null; evaluation: EvaluationData | null }>("/api/student/me")
       .then((res) => {
+        setHasSubmittedRecord(isRecordCompletedForCert(res.student?.submission_status));
         if (res.evaluation) {
           setExisting(res.evaluation);
           const next: Partial<Record<ScoreKey, number>> = {};
@@ -147,6 +151,41 @@ export function EvaluationPage() {
         >
           {message.type === "success" ? <CheckCircle2 className="h-5 w-5 shrink-0" /> : <AlertCircle className="h-5 w-5 shrink-0" />}
           <span>{message.text}</span>
+        </div>
+      )}
+
+      {existing && onNavigate && (
+        <div
+          className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+            hasSubmittedRecord
+              ? "border-amber-300 bg-gradient-to-r from-amber-50 to-yellow-50"
+              : "border-indigo-200 bg-indigo-50"
+          }`}
+        >
+          <div className="flex items-center gap-3">
+            <Award className={`h-6 w-6 shrink-0 ${hasSubmittedRecord ? "text-amber-600" : "text-indigo-700"}`} />
+            <div>
+              <p className="text-sm font-bold text-slate-900">
+                {hasSubmittedRecord
+                  ? "ยอดเยี่ยม! คุณทำครบทั้งบันทึกกิจกรรมและแบบประเมินแล้ว — ดาวน์โหลดเกียรติบัตรได้เลย"
+                  : "ส่งแบบประเมินเรียบร้อยแล้ว! ขั้นตอนสุดท้าย: ยืนยันส่งบันทึกกิจกรรมเพื่อรับเกียรติบัตร"}
+              </p>
+              <p className="text-xs text-slate-600">
+                {hasSubmittedRecord
+                  ? "เกียรติบัตรอิเล็กทรอนิกส์พร้อมตราโรงเรียนและรหัสตรวจสอบพร้อมให้ดาวน์โหลดแล้ว"
+                  : "กลับไปกรอกและกด “ยืนยันส่งบันทึกกิจกรรม” เพื่อปลดล็อกเกียรติบัตร"}
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => onNavigate(hasSubmittedRecord ? "certificate" : "record")}
+            className={`shrink-0 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white transition ${
+              hasSubmittedRecord ? "bg-amber-600 hover:bg-amber-700" : "bg-blue-900 hover:bg-blue-800"
+            }`}
+          >
+            {hasSubmittedRecord ? "ไปรับเกียรติบัตร" : "ไปบันทึกกิจกรรม"}
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
         </div>
       )}
 

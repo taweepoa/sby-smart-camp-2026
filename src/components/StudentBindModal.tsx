@@ -63,14 +63,23 @@ export function StudentBindModal() {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm no-print">
       <div className="w-full max-w-xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden">
-        <div className="bg-gradient-to-r from-indigo-800 to-sky-700 px-6 py-4 text-white">
-          <h2 className="text-lg font-semibold flex items-center gap-2">
-            <UserCheck className="h-5 w-5 text-amber-300" />
-            ยืนยันข้อมูลนักเรียนในทะเบียน
-          </h2>
-          <p className="text-xs text-sky-100 mt-0.5">
-            บัญชี <strong>{user.email}</strong> ยังไม่ได้ผูกกับรหัสนักเรียน กรุณาเลือกชื่อของคุณ (ทำเพียงครั้งเดียว)
-          </p>
+        <div className="bg-gradient-to-r from-indigo-800 to-sky-700 px-6 py-4 text-white flex items-center gap-3">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white p-1 shadow-sm">
+            <img
+              src="/images/school-logo.png"
+              alt="ตราโรงเรียนส่วนบุญโญปถัมภ์ ลำพูน"
+              className="h-full w-full object-contain"
+            />
+          </div>
+          <div>
+            <h2 className="text-lg font-semibold flex items-center gap-2">
+              <UserCheck className="h-5 w-5 text-amber-300" />
+              ยืนยันข้อมูลนักเรียนในทะเบียน
+            </h2>
+            <p className="text-xs text-sky-100 mt-0.5">
+              บัญชี <strong>{user.email}</strong> ยังไม่ได้ผูกกับรหัสนักเรียน กรุณาเลือกชื่อของคุณ (ทำเพียงครั้งเดียว)
+            </p>
+          </div>
         </div>
 
         <div className="p-5 space-y-4">

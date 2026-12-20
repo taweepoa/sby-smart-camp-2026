@@ -15,7 +15,10 @@ import {
   BookOpenCheck,
   ExternalLink,
   MessageSquare,
+  Award,
+  ArrowRight,
 } from "lucide-react";
+import type { PageRoute } from "../components/Navbar";
 import {
   ACTIVITY_ROLES,
   DEFAULT_MAX_PHOTOS_PER_STUDENT,
@@ -32,9 +35,10 @@ import { exportA4PagesToPdf, generateQrDataUrl } from "../utils/pdfGenerator";
 import { BookletPdfView } from "../components/pdf/PdfTemplates";
 import type { ActivityRecord, BookletPayload, MediaFile, ProjectSettings, StudentInfo } from "../types/app";
 
-export function StudentRecordPage() {
+export function StudentRecordPage({ onNavigate }: { onNavigate?: (page: PageRoute) => void }) {
   const { user, openLoginModal } = useAuth();
   const [student, setStudent] = useState<StudentInfo | null>(null);
+  const [hasEvaluated, setHasEvaluated] = useState(false);
   const [settings, setSettings] = useState<ProjectSettings | null>(null);
   const [media, setMedia] = useState<MediaFile[]>([]);
   const [targetSchool, setTargetSchool] = useState<string>(TARGET_SCHOOL_NAMES[0]);
@@ -70,10 +74,11 @@ export function StudentRecordPage() {
     setLoading(true);
     try {
       const [meRes, pubRes] = await Promise.all([
-        apiFetch<{ student: StudentInfo | null; record: ActivityRecord | null; media: MediaFile[] }>("/api/student/me"),
+        apiFetch<{ student: StudentInfo | null; record: ActivityRecord | null; media: MediaFile[]; evaluation: unknown }>("/api/student/me"),
         apiFetch<{ settings: ProjectSettings | null }>("/api/public/overview"),
       ]);
       setSettings(pubRes.settings);
+      setHasEvaluated(Boolean(meRes.evaluation));
       if (meRes.student) {
         setStudent(meRes.student);
         setTargetSchool(meRes.record?.target_school || meRes.student.target_school || TARGET_SCHOOL_NAMES[0]);
@@ -444,6 +449,41 @@ export function StudentRecordPage() {
         >
           {feedback.type === "success" ? <CheckCircle2 className="h-5 w-5 shrink-0" /> : <AlertCircle className="h-5 w-5 shrink-0" />}
           <span>{feedback.text}</span>
+        </div>
+      )}
+
+      {(recordStatus === "submitted" || recordStatus === "reviewed") && onNavigate && (
+        <div
+          className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print ${
+            hasEvaluated
+              ? "border-amber-300 bg-gradient-to-r from-amber-50 to-yellow-50"
+              : "border-sky-200 bg-sky-50"
+          }`}
+        >
+          <div className="flex items-center gap-3">
+            <Award className={`h-6 w-6 shrink-0 ${hasEvaluated ? "text-amber-600" : "text-sky-700"}`} />
+            <div>
+              <p className="text-sm font-bold text-slate-900">
+                {hasEvaluated
+                  ? "คุณทำครบทั้งบันทึกกิจกรรมและแบบประเมินแล้ว — รับเกียรติบัตรได้ทันที!"
+                  : "ส่งบันทึกกิจกรรมแล้ว! ขั้นตอนสุดท้าย: ทำแบบประเมินโครงการเพื่อรับเกียรติบัตร"}
+              </p>
+              <p className="text-xs text-slate-600">
+                {hasEvaluated
+                  ? "ดาวน์โหลดเกียรติบัตรอิเล็กทรอนิกส์ (PDF A4 / PNG) พร้อมรหัสตรวจสอบความถูกต้องได้ทันที"
+                  : "เมื่อทำแบบประเมินครบ 15 ข้อ ระบบจะปลดล็อกปุ่มดาวน์โหลดเกียรติบัตรให้อัตโนมัติ"}
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => onNavigate(hasEvaluated ? "certificate" : "evaluate")}
+            className={`shrink-0 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white transition ${
+              hasEvaluated ? "bg-amber-600 hover:bg-amber-700" : "bg-sky-700 hover:bg-sky-800"
+            }`}
+          >
+            {hasEvaluated ? "ไปรับเกียรติบัตร" : "ทำแบบประเมินโครงการ"}
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
         </div>
       )}
 

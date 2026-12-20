@@ -1,0 +1,379 @@
+import { PROGRAM_MAP } from "../../shared/projectData";
+import type { CertificateRecord, StudentInfo } from "../../types/app";
+
+export interface CertificateTemplateProps {
+  student: Pick<
+    StudentInfo,
+    "student_id" | "prefix" | "first_name" | "last_name" | "grade" | "room" | "program" | "target_school"
+  >;
+  certificate: CertificateRecord;
+  settings: {
+    title: string;
+    event_date: string;
+    cert_issue_date: string;
+    cert_signer_name: string;
+    cert_signer_title: string;
+  };
+  qrDataUrl?: string;
+}
+
+function CornerOrnament({ position }: { position: "tl" | "tr" | "bl" | "br" }) {
+  const transformMap = {
+    tl: "none",
+    tr: "scaleX(-1)",
+    bl: "scaleY(-1)",
+    br: "scale(-1, -1)",
+  };
+  const posStyle: React.CSSProperties = {
+    position: "absolute",
+    width: "92px",
+    height: "92px",
+    pointerEvents: "none",
+    transform: transformMap[position],
+    ...(position.includes("t") ? { top: "24px" } : { bottom: "24px" }),
+    ...(position.includes("l") ? { left: "24px" } : { right: "24px" }),
+  };
+
+  return (
+    <svg viewBox="0 0 100 100" style={posStyle} xmlns="http://www.w3.org/2000/svg">
+      <path d="M4 4 L92 4 L92 10 L10 10 L10 92 L4 92 Z" fill="#102a68" />
+      <path d="M16 16 L76 16 L76 20 L20 20 L20 76 L16 76 Z" fill="#c89b3c" />
+      <path d="M26 26 C38 26, 46 32, 46 44 C36 40, 30 34, 26 26 Z" fill="#d4af37" opacity="0.9" />
+      <circle cx="28" cy="28" r="4.5" fill="#b91c1c" />
+      <circle cx="42" cy="18" r="2.2" fill="#e6c87a" />
+      <circle cx="18" cy="42" r="2.2" fill="#e6c87a" />
+    </svg>
+  );
+}
+
+export function CertificateTemplate({
+  student,
+  certificate,
+  settings,
+  qrDataUrl,
+}: CertificateTemplateProps) {
+  const prog = PROGRAM_MAP[student.program];
+  const fullName = `${student.prefix}${student.first_name} ${student.last_name}`.trim();
+  const gradeDisplay = student.grade.startsWith("ม.")
+    ? `มัธยมศึกษาปีที่ ${student.grade.replace("ม.", "")}/${student.room}`
+    : `${student.grade}/${student.room}`;
+
+  return (
+    <div
+      className="pdf-cert-page"
+      style={{
+        width: "1123px",
+        height: "794px",
+        position: "relative",
+        overflow: "hidden",
+        backgroundColor: "#fffdf8",
+        color: "#0f172a",
+        fontFamily: "'Sarabun', 'IBM Plex Sans Thai', sans-serif",
+        boxSizing: "border-box",
+        padding: "24px",
+      }}
+    >
+      {/* Subtle radial parchment sheen */}
+      <div
+        style={{
+          position: "absolute",
+          inset: 0,
+          background:
+            "radial-gradient(circle at 50% 42%, rgba(254, 243, 199, 0.28) 0%, rgba(255, 253, 248, 0) 64%)",
+          pointerEvents: "none",
+        }}
+      />
+
+      {/* Top & bottom royal navy accent bars */}
+      <div
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          right: 0,
+          height: "12px",
+          background: "linear-gradient(90deg, #0f2454 0%, #1d4ed8 50%, #0f2454 100%)",
+        }}
+      />
+      <div
+        style={{
+          position: "absolute",
+          bottom: 0,
+          left: 0,
+          right: 0,
+          height: "12px",
+          background: "linear-gradient(90deg, #0f2454 0%, #1d4ed8 50%, #0f2454 100%)",
+        }}
+      />
+
+      {/* Outer Navy Border Frame */}
+      <div
+        style={{
+          position: "relative",
+          width: "100%",
+          height: "100%",
+          border: "4px solid #102a68",
+          padding: "8px",
+          boxSizing: "border-box",
+        }}
+      >
+        {/* Inner Gold Double Frame */}
+        <div
+          style={{
+            position: "relative",
+            width: "100%",
+            height: "100%",
+            border: "2px solid #c89b3c",
+            padding: "4px",
+            boxSizing: "border-box",
+          }}
+        >
+          <div
+            style={{
+              position: "relative",
+              width: "100%",
+              height: "100%",
+              border: "1px solid #e6c87a",
+              padding: "30px 58px 26px 58px",
+              boxSizing: "border-box",
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "space-between",
+            }}
+          >
+            {/* Watermark School Crest */}
+            <img
+              src="/images/school-logo.png"
+              alt=""
+              crossOrigin="anonymous"
+              style={{
+                position: "absolute",
+                top: "50%",
+                left: "50%",
+                transform: "translate(-50%, -48%)",
+                width: "360px",
+                height: "auto",
+                opacity: 0.055,
+                pointerEvents: "none",
+              }}
+            />
+
+            {/* Top Certificate Number */}
+            <div
+              style={{
+                position: "absolute",
+                top: "18px",
+                right: "34px",
+                textAlign: "right",
+                fontSize: "14px",
+                fontWeight: 600,
+                color: "#1e3a8a",
+                backgroundColor: "rgba(255, 253, 248, 0.9)",
+                padding: "3px 10px",
+                borderRadius: "6px",
+                border: "1px solid #e6c87a",
+              }}
+            >
+              เลขที่ {certificate.cert_number}
+            </div>
+
+            {/* Header: Official School Logo & Institution Name */}
+            <div style={{ textAlign: "center", position: "relative", zIndex: 2 }}>
+              <img
+                src="/images/school-logo.png"
+                alt="ตราโรงเรียนส่วนบุญโญปถัมภ์ ลำพูน"
+                crossOrigin="anonymous"
+                style={{
+                  height: "104px",
+                  width: "auto",
+                  margin: "0 auto 6px auto",
+                  display: "block",
+                }}
+              />
+              <div
+                style={{
+                  fontSize: "25px",
+                  fontWeight: 700,
+                  color: "#102a68",
+                  letterSpacing: "0.02em",
+                  lineHeight: 1.25,
+                }}
+              >
+                โรงเรียนส่วนบุญโญปถัมภ์ ลำพูน
+              </div>
+              <div
+                style={{
+                  fontSize: "14px",
+                  fontWeight: 500,
+                  color: "#475569",
+                  marginTop: "2px",
+                }}
+              >
+                สำนักงานเขตพื้นที่การศึกษามัธยมศึกษาลำปาง ลำพูน
+              </div>
+            </div>
+
+            {/* Center: Citation & Recipient Name */}
+            <div
+              style={{
+                textAlign: "center",
+                position: "relative",
+                zIndex: 2,
+                marginTop: "-4px",
+              }}
+            >
+              <div style={{ fontSize: "17px", fontWeight: 500, color: "#334155" }}>
+                ขอมอบเกียรติบัตรฉบับนี้ให้ไว้เพื่อแสดงว่า
+              </div>
+
+              <div
+                style={{
+                  fontSize: "38px",
+                  fontWeight: 700,
+                  color: "#0f2454",
+                  marginTop: "8px",
+                  lineHeight: 1.25,
+                  letterSpacing: "0.01em",
+                }}
+              >
+                {fullName}
+              </div>
+
+              {/* Gold Ornamental Divider */}
+              <div
+                style={{
+                  width: "340px",
+                  height: "3px",
+                  margin: "8px auto 12px auto",
+                  background: "linear-gradient(90deg, transparent 0%, #c89b3c 20%, #eab308 50%, #c89b3c 80%, transparent 100%)",
+                  borderRadius: "2px",
+                }}
+              />
+
+              <div style={{ fontSize: "17px", fontWeight: 600, color: "#1e3a8a" }}>
+                นักเรียนชั้น{gradeDisplay} · {prog.fullName} ({prog.name})
+              </div>
+
+              <div
+                style={{
+                  fontSize: "17px",
+                  color: "#1e293b",
+                  marginTop: "10px",
+                  lineHeight: 1.6,
+                }}
+              >
+                ได้เข้าร่วมปฏิบัติหน้าที่จิตอาสาและจัดกิจกรรมวิชาการอย่างดียิ่ง ในโครงการ
+              </div>
+
+              <div
+                style={{
+                  fontSize: "23px",
+                  fontWeight: 700,
+                  color: "#9a6700",
+                  marginTop: "4px",
+                  lineHeight: 1.35,
+                }}
+              >
+                “{settings.title} : ปันสุข สนุกคิด พิชิตการเรียนรู้”
+              </div>
+
+              <div style={{ fontSize: "15.5px", color: "#334155", marginTop: "6px" }}>
+                ณ {student.target_school} · {settings.event_date}
+              </div>
+
+              <div style={{ fontSize: "15px", fontWeight: 500, color: "#1e293b", marginTop: "8px" }}>
+                ขออำนวยพรให้ประสบความสุข ความเจริญ และก้าวหน้าทางการศึกษาสืบไป
+              </div>
+              <div style={{ fontSize: "15px", fontWeight: 600, color: "#102a68", marginTop: "4px" }}>
+                {settings.cert_issue_date}
+              </div>
+            </div>
+
+            {/* Bottom Row: Official Seal | Director Signature | QR Verification */}
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "180px 1fr 180px",
+                alignItems: "end",
+                position: "relative",
+                zIndex: 2,
+                paddingTop: "6px",
+              }}
+            >
+              {/* Left: Event Seal */}
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+                <svg width="96" height="96" viewBox="0 0 110 110" xmlns="http://www.w3.org/2000/svg">
+                  <circle cx="55" cy="55" r="50" fill="#fef9e7" stroke="#c89b3c" strokeWidth="3" />
+                  <circle cx="55" cy="55" r="43" fill="none" stroke="#102a68" strokeWidth="1.5" strokeDasharray="3 2.5" />
+                  <circle cx="55" cy="55" r="34" fill="#102a68" />
+                  <text x="55" y="47" textAnchor="middle" fill="#fde68a" fontSize="12" fontWeight="700">
+                    SBY
+                  </text>
+                  <text x="55" y="61" textAnchor="middle" fill="#ffffff" fontSize="9.5" fontWeight="700">
+                    SMART CAMP
+                  </text>
+                  <text x="55" y="74" textAnchor="middle" fill="#fcd34d" fontSize="11" fontWeight="700">
+                    2026
+                  </text>
+                </svg>
+                <div style={{ fontSize: "10.5px", color: "#64748b", marginTop: "2px", fontWeight: 600 }}>
+                  กลุ่มงานห้องเรียนพิเศษ
+                </div>
+              </div>
+
+              {/* Center: Director Signature Block */}
+              <div style={{ textAlign: "center", paddingBottom: "4px" }}>
+                <div
+                  style={{
+                    width: "240px",
+                    height: "1px",
+                    borderBottom: "1.5px dotted #64748b",
+                    margin: "0 auto 10px auto",
+                  }}
+                />
+                <div style={{ fontSize: "17px", fontWeight: 700, color: "#0f2454" }}>
+                  ({settings.cert_signer_name})
+                </div>
+                <div style={{ fontSize: "14.5px", fontWeight: 500, color: "#334155", marginTop: "2px" }}>
+                  {settings.cert_signer_title}
+                </div>
+              </div>
+
+              {/* Right: QR Verification */}
+              <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+                {qrDataUrl ? (
+                  <div
+                    style={{
+                      padding: "4px",
+                      backgroundColor: "#ffffff",
+                      border: "1.5px solid #c89b3c",
+                      borderRadius: "8px",
+                    }}
+                  >
+                    <img
+                      src={qrDataUrl}
+                      alt="QR ตรวจสอบเกียรติบัตร"
+                      style={{ width: "74px", height: "74px", display: "block" }}
+                    />
+                  </div>
+                ) : (
+                  <div style={{ width: "84px", height: "84px" }} />
+                )}
+                <div style={{ fontSize: "10px", fontWeight: 700, color: "#1e3a8a", marginTop: "3px" }}>
+                  {certificate.verify_code}
+                </div>
+                <div style={{ fontSize: "9.5px", color: "#64748b" }}>สแกนตรวจสอบเกียรติบัตร</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Four Gold-Navy Corner Ornaments */}
+      <CornerOrnament position="tl" />
+      <CornerOrnament position="tr" />
+      <CornerOrnament position="bl" />
+      <CornerOrnament position="br" />
+    </div>
+  );
+}

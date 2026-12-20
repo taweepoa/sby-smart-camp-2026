@@ -90,9 +90,21 @@ export function HomePage({ onNavigate }: HomePageProps) {
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(251,191,36,0.18),transparent_40%),radial-gradient(circle_at_bottom_left,rgba(56,189,248,0.2),transparent_45%)]" />
         <div className="relative mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:px-6 lg:grid-cols-12 lg:items-center lg:px-8 lg:py-16">
           <div className="lg:col-span-7 space-y-5">
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-1.5 text-xs font-medium text-amber-200 backdrop-blur">
-              <Sparkles className="h-3.5 w-3.5" />
-              โรงเรียนส่วนบุญโญปถัมภ์ ลำพูน · กลุ่มงานห้องเรียนพิเศษ
+            <div className="flex items-center gap-3.5">
+              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white p-1.5 shadow-lg ring-2 ring-amber-300/60">
+                <img
+                  src="/images/school-logo.png"
+                  alt="ตราโรงเรียนส่วนบุญโญปถัมภ์ ลำพูน"
+                  className="h-full w-full object-contain"
+                />
+              </div>
+              <div className="space-y-1">
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 py-1 text-xs font-medium text-amber-200 backdrop-blur">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  โรงเรียนส่วนบุญโญปถัมภ์ ลำพูน
+                </div>
+                <p className="text-xs text-sky-200 font-medium pl-1">กลุ่มงานห้องเรียนพิเศษและโครงการพิเศษ ฝ่ายบริหารวิชาการ</p>
+              </div>
             </div>
             <h1 className="text-3xl font-bold leading-tight tracking-tight sm:text-5xl">
               {settings?.title || "SBY Smart Camp 2026"}
@@ -133,6 +145,13 @@ export function HomePage({ onNavigate }: HomePageProps) {
                 className="inline-flex items-center gap-2 rounded-xl border border-white/30 bg-white/10 px-5 py-3 text-sm font-semibold text-white hover:bg-white/20 backdrop-blur transition"
               >
                 ทำแบบประเมินโครงการ
+              </button>
+              <button
+                onClick={() => onNavigate("certificate")}
+                className="inline-flex items-center gap-2 rounded-xl border border-amber-300/50 bg-amber-400/15 px-4 py-3 text-sm font-semibold text-amber-200 hover:bg-amber-400/25 backdrop-blur transition"
+              >
+                <Award className="h-4 w-4 text-amber-300" />
+                รับเกียรติบัตร
               </button>
               <button
                 onClick={() => onNavigate("dashboard")}

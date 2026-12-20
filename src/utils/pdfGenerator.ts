@@ -142,6 +142,89 @@ export async function exportA4PagesToPdf(
   pdf.save(safeName);
 }
 
+async function captureCertificateCanvas(element: HTMLElement): Promise<HTMLCanvasElement> {
+  await waitForImagesAndFonts(element);
+  const target = element.querySelector<HTMLElement>(".pdf-cert-page") || element;
+  target.setAttribute("data-cert-capture", "active");
+
+  try {
+    return await html2canvas(target, {
+      scale: 2.2,
+      useCORS: true,
+      allowTaint: false,
+      backgroundColor: "#fffdf8",
+      logging: false,
+      width: 1123,
+      height: 794,
+      windowWidth: 1123,
+      windowHeight: 794,
+      onclone: (clonedDoc) => {
+        clonedDoc.querySelectorAll('style, link[rel="stylesheet"]').forEach((node) => {
+          const href = node.getAttribute("href") || "";
+          if (node.tagName === "LINK" && href.includes("fonts.googleapis.com")) {
+            return;
+          }
+          node.remove();
+        });
+        const safeStyle = clonedDoc.createElement("style");
+        safeStyle.textContent = `
+          *, *::before, *::after { box-sizing: border-box; }
+          html, body {
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #fffdf8 !important;
+            color: #0f172a !important;
+            font-family: 'Sarabun', 'IBM Plex Sans Thai', sans-serif !important;
+          }
+          .print-only-container {
+            position: static !important;
+            left: 0 !important;
+            top: 0 !important;
+            z-index: 1 !important;
+          }
+        `;
+        clonedDoc.head.appendChild(safeStyle);
+
+        const clonedTarget = clonedDoc.querySelector<HTMLElement>('[data-cert-capture="active"]');
+        if (clonedTarget) {
+          clonedTarget.style.position = "relative";
+          clonedTarget.style.left = "0";
+          clonedTarget.style.top = "0";
+          clonedTarget.style.margin = "0";
+          clonedTarget.style.transform = "none";
+        }
+      },
+    });
+  } finally {
+    target.removeAttribute("data-cert-capture");
+  }
+}
+
+export async function exportCertificateToPdf(container: HTMLElement, filename: string): Promise<void> {
+  const canvas = await captureCertificateCanvas(container);
+  const imgData = canvas.toDataURL("image/png");
+  const pdf = new jsPDF({
+    orientation: "landscape",
+    unit: "mm",
+    format: "a4",
+    compress: true,
+  });
+  pdf.addImage(imgData, "PNG", 0, 0, 297, 210, undefined, "FAST");
+  const safeName = filename.endsWith(".pdf") ? filename : `${filename}.pdf`;
+  pdf.save(safeName);
+}
+
+export async function exportCertificateToPng(container: HTMLElement, filename: string): Promise<void> {
+  const canvas = await captureCertificateCanvas(container);
+  const imgData = canvas.toDataURL("image/png");
+  const a = document.createElement("a");
+  a.href = imgData;
+  a.download = filename.endsWith(".png") ? filename : `${filename}.png`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
 export function formatThaiDate(iso?: string | null): string {
   if (!iso) return "-";
   try {

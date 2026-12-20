@@ -1,8 +1,10 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { normalizeEmail, parseAdminEmailList, type VideoLinkItem } from "../../shared/authRules";
+import { DEFAULT_CERT_SETTINGS, isCertificateEligible } from "../../shared/certificate";
 import { R2_FREE_TIER_LIMIT_BYTES } from "../../shared/projectData";
 import { requireAdmin, requireSuperAdmin } from "../auth";
+import { ensureStudentCertificate, resolveCertSettings } from "./student";
 import type {
   ActivityRecordRow,
   AppEnv,
@@ -45,6 +47,12 @@ const settingsSchema = z.object({
   r2_soft_limit_bytes: z.number().int().min(100 * 1024 * 1024).max(R2_FREE_TIER_LIMIT_BYTES).optional(),
   max_photos_per_student: z.number().int().min(1).max(15).optional(),
   max_video_bytes_per_student: z.number().int().min(5 * 1024 * 1024).max(100 * 1024 * 1024).optional(),
+  is_certificate_enabled: z.boolean().optional(),
+  cert_prefix: z.string().trim().min(1).max(60).optional(),
+  cert_year: z.string().trim().min(1).max(20).optional(),
+  cert_issue_date: z.string().trim().min(1).max(150).optional(),
+  cert_signer_name: z.string().trim().min(1).max(150).optional(),
+  cert_signer_title: z.string().trim().min(1).max(200).optional(),
 });
 
 const documentCreateSchema = z.object({
@@ -107,11 +115,14 @@ adminRoutes.get("/students", async (c) => {
       r.updated_at AS record_updated_at,
       r.teacher_comment,
       r.reviewed_by,
+      cert.cert_number,
+      cert.verify_code,
       (SELECT COUNT(*) FROM media_files m WHERE m.student_id = s.student_id AND m.media_type = 'photo') AS photo_count,
       (SELECT COUNT(*) FROM media_files m WHERE m.student_id = s.student_id AND m.media_type = 'video') AS video_file_count,
       COALESCE(r.video_links_json, '[]') AS video_links_json
     FROM students s
     LEFT JOIN activity_records r ON r.student_id = s.student_id
+    LEFT JOIN certificates cert ON cert.student_id = s.student_id
     ${whereSql}
     ORDER BY s.grade ASC, s.room ASC, s.student_id ASC
   `;
@@ -121,6 +132,8 @@ adminRoutes.get("/students", async (c) => {
       record_updated_at: string | null;
       teacher_comment: string | null;
       reviewed_by: string | null;
+      cert_number: string | null;
+      verify_code: string | null;
       photo_count: number;
       video_file_count: number;
       video_links_json: string;
@@ -428,6 +441,40 @@ adminRoutes.get("/booklet", async (c) => {
   });
 });
 
+adminRoutes.get("/students/:studentId/certificate", async (c) => {
+  const studentId = c.req.param("studentId");
+  const [student, evaluation, settings] = await Promise.all([
+    c.env.DB.prepare("SELECT * FROM students WHERE student_id = ?").bind(studentId).first<StudentRow>(),
+    c.env.DB.prepare("SELECT student_id FROM evaluations WHERE student_id = ?")
+      .bind(studentId)
+      .first<{ student_id: string }>(),
+    c.env.DB.prepare("SELECT * FROM project_settings WHERE id = 1").first<ProjectSettingsRow>(),
+  ]);
+
+  if (!student) return c.json({ error: "ไม่พบข้อมูลนักเรียน" }, 404);
+
+  const hasEvaluated = student.has_evaluated === 1 && Boolean(evaluation);
+  if (!isCertificateEligible(student.submission_status, hasEvaluated)) {
+    return c.json(
+      { error: "นักเรียนคนนี้ยังส่งบันทึกกิจกรรมและทำแบบประเมินโครงการไม่ครบทั้ง 2 ขั้นตอน จึงยังไม่สามารถออกเกียรติบัตรได้" },
+      400
+    );
+  }
+
+  const certSettings = resolveCertSettings(settings);
+  const certificate = await ensureStudentCertificate(c.env.DB, studentId, settings);
+
+  return c.json({
+    eligible: true,
+    hasSubmittedRecord: true,
+    hasEvaluated: true,
+    certificateEnabled: certSettings.is_certificate_enabled,
+    student,
+    certificate,
+    settings: certSettings,
+  });
+});
+
 adminRoutes.get("/storage", async (c) => {
   const [settings, byType] = await Promise.all([
     c.env.DB.prepare("SELECT * FROM project_settings WHERE id = 1").first<ProjectSettingsRow>(),
@@ -472,6 +519,12 @@ adminRoutes.put("/settings", async (c) => {
       r2_soft_limit_bytes = ?,
       max_photos_per_student = ?,
       max_video_bytes_per_student = ?,
+      is_certificate_enabled = ?,
+      cert_prefix = ?,
+      cert_year = ?,
+      cert_issue_date = ?,
+      cert_signer_name = ?,
+      cert_signer_title = ?,
       updated_at = ?
     WHERE id = 1
   `)
@@ -482,6 +535,12 @@ adminRoutes.put("/settings", async (c) => {
       d.r2_soft_limit_bytes ?? existing.r2_soft_limit_bytes,
       d.max_photos_per_student ?? existing.max_photos_per_student,
       d.max_video_bytes_per_student ?? existing.max_video_bytes_per_student,
+      d.is_certificate_enabled !== undefined ? (d.is_certificate_enabled ? 1 : 0) : (existing.is_certificate_enabled ?? 1),
+      d.cert_prefix ?? existing.cert_prefix ?? DEFAULT_CERT_SETTINGS.cert_prefix,
+      d.cert_year ?? existing.cert_year ?? DEFAULT_CERT_SETTINGS.cert_year,
+      d.cert_issue_date ?? existing.cert_issue_date ?? DEFAULT_CERT_SETTINGS.cert_issue_date,
+      d.cert_signer_name ?? existing.cert_signer_name ?? DEFAULT_CERT_SETTINGS.cert_signer_name,
+      d.cert_signer_title ?? existing.cert_signer_title ?? DEFAULT_CERT_SETTINGS.cert_signer_title,
       now
     )
     .run();

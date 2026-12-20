@@ -36,7 +36,21 @@ export interface ProjectSettingsRow {
   max_photos_per_student: number;
   max_video_bytes_per_student: number;
   google_client_id: string;
+  is_certificate_enabled?: number;
+  cert_prefix?: string;
+  cert_year?: string;
+  cert_issue_date?: string;
+  cert_signer_name?: string;
+  cert_signer_title?: string;
   updated_at: string;
+}
+
+export interface CertificateRow {
+  student_id: string;
+  cert_seq: number;
+  cert_number: string;
+  verify_code: string;
+  issued_at: string;
 }
 
 export interface StudentRow {

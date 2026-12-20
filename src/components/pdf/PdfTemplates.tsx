@@ -46,19 +46,40 @@ export function BookletPdfView({ booklet, qrMap, includeCover = true }: BookletP
             color: "#ffffff",
           }}
         >
-          <div style={{ padding: "56px 56px 24px 56px" }}>
-            <div
-              style={{
-                display: "inline-block",
-                padding: "6px 18px",
-                borderRadius: "9999px",
-                backgroundColor: "rgba(255,255,255,0.16)",
-                fontSize: "14px",
-                letterSpacing: "0.02em",
-                marginBottom: "22px",
-              }}
-            >
-              โรงเรียนส่วนบุญโญปถัมภ์ ลำพูน · กลุ่มงานห้องเรียนพิเศษและโครงการพิเศษ
+          <div style={{ padding: "50px 56px 20px 56px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "16px", marginBottom: "20px" }}>
+              <div
+                style={{
+                  backgroundColor: "#ffffff",
+                  borderRadius: "14px",
+                  padding: "6px",
+                  width: "68px",
+                  height: "68px",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  boxShadow: "0 6px 16px rgba(15,23,42,0.22)",
+                }}
+              >
+                <img
+                  src="/images/school-logo.png"
+                  alt="ตราโรงเรียนส่วนบุญโญปถัมภ์ ลำพูน"
+                  crossOrigin="anonymous"
+                  style={{ height: "56px", width: "auto", objectFit: "contain" }}
+                />
+              </div>
+              <div
+                style={{
+                  display: "inline-block",
+                  padding: "6px 18px",
+                  borderRadius: "9999px",
+                  backgroundColor: "rgba(255,255,255,0.16)",
+                  fontSize: "14px",
+                  letterSpacing: "0.02em",
+                }}
+              >
+                โรงเรียนส่วนบุญโญปถัมภ์ ลำพูน · กลุ่มงานห้องเรียนพิเศษและโครงการพิเศษ
+              </div>
             </div>
             <h1 style={{ fontSize: "40px", fontWeight: 700, lineHeight: 1.25, margin: 0 }}>
               SBY Smart Camp 2026
@@ -238,21 +259,30 @@ function StudentRecordPages({
           style={{
             display: "flex",
             justifyContent: "space-between",
-            alignItems: "flex-start",
+            alignItems: "center",
             borderBottom: "3px solid #1e3a8a",
             paddingBottom: "10px",
             marginBottom: "14px",
+            gap: "12px",
           }}
         >
-          <div>
-            <div style={{ fontSize: "11px", color: "#64748b", fontWeight: 600 }}>
-              แบบรายงานผลการเข้าร่วมกิจกรรมพัฒนาผู้เรียน ม.ปลาย (บูรณาการจิตอาสา)
-            </div>
-            <div style={{ fontSize: "20px", fontWeight: 700, color: "#1e3a8a", marginTop: "2px" }}>
-              SBY Smart Camp 2026 : ปันสุข สนุกคิด พิชิตการเรียนรู้
-            </div>
-            <div style={{ fontSize: "12px", color: "#475569" }}>
-              โรงเรียนส่วนบุญโญปถัมภ์ ลำพูน · วันศุกร์ที่ 11 ธันวาคม พ.ศ. 2569
+          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+            <img
+              src="/images/school-logo.png"
+              alt="ตราโรงเรียนส่วนบุญโญปถัมภ์ ลำพูน"
+              crossOrigin="anonymous"
+              style={{ height: "54px", width: "auto", objectFit: "contain" }}
+            />
+            <div>
+              <div style={{ fontSize: "11px", color: "#64748b", fontWeight: 600 }}>
+                แบบรายงานผลการเข้าร่วมกิจกรรมพัฒนาผู้เรียน ม.ปลาย (บูรณาการจิตอาสา)
+              </div>
+              <div style={{ fontSize: "19px", fontWeight: 700, color: "#1e3a8a", marginTop: "2px" }}>
+                SBY Smart Camp 2026 : ปันสุข สนุกคิด พิชิตการเรียนรู้
+              </div>
+              <div style={{ fontSize: "12px", color: "#475569" }}>
+                โรงเรียนส่วนบุญโญปถัมภ์ ลำพูน · วันศุกร์ที่ 11 ธันวาคม พ.ศ. 2569
+              </div>
             </div>
           </div>
           <div
@@ -504,13 +534,23 @@ export function ProjectSummaryPdfView({ data }: { data: DashboardSummary }) {
     <div className="font-doc">
       {/* Page 1: Executive Summary & Participation Tables */}
       <div className="pdf-a4-page" style={A4_STYLE}>
-        <div style={{ background: "linear-gradient(120deg, #1e3a8a, #0284c7)", color: "#fff", borderRadius: "12px", padding: "22px 26px", marginBottom: "18px" }}>
-          <div style={{ fontSize: "12px", color: "#dbeafe" }}>รายงานสรุปผลการดำเนินโครงการ · โรงเรียนส่วนบุญโญปถัมภ์ ลำพูน</div>
-          <h1 style={{ fontSize: "24px", fontWeight: 700, margin: "4px 0" }}>
-            SBY Smart Camp 2026 : ปันสุข สนุกคิด พิชิตการเรียนรู้
-          </h1>
-          <div style={{ fontSize: "13px", color: "#fef3c7" }}>
-            กลุ่มงานห้องเรียนพิเศษ SMTE · STEM · Gifted Math | วันศุกร์ที่ 11 ธันวาคม พ.ศ. 2569
+        <div style={{ background: "linear-gradient(120deg, #1e3a8a, #0284c7)", color: "#fff", borderRadius: "12px", padding: "20px 24px", marginBottom: "18px", display: "flex", alignItems: "center", gap: "18px" }}>
+          <div style={{ backgroundColor: "#ffffff", borderRadius: "12px", padding: "6px", width: "64px", height: "64px", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+            <img
+              src="/images/school-logo.png"
+              alt="ตราโรงเรียนส่วนบุญโญปถัมภ์ ลำพูน"
+              crossOrigin="anonymous"
+              style={{ height: "52px", width: "auto", objectFit: "contain" }}
+            />
+          </div>
+          <div>
+            <div style={{ fontSize: "12px", color: "#dbeafe" }}>รายงานสรุปผลการดำเนินโครงการ · โรงเรียนส่วนบุญโญปถัมภ์ ลำพูน</div>
+            <h1 style={{ fontSize: "23px", fontWeight: 700, margin: "4px 0" }}>
+              SBY Smart Camp 2026 : ปันสุข สนุกคิด พิชิตการเรียนรู้
+            </h1>
+            <div style={{ fontSize: "13px", color: "#fef3c7" }}>
+              กลุ่มงานห้องเรียนพิเศษ SMTE · STEM · Gifted Math | วันศุกร์ที่ 11 ธันวาคม พ.ศ. 2569
+            </div>
           </div>
         </div>
 

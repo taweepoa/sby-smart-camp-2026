@@ -3,17 +3,17 @@ import {
   BookOpen,
   ClipboardEdit,
   ClipboardCheck,
+  Award,
   BarChart3,
   Shield,
   LogIn,
   LogOut,
   Menu,
   X,
-  Sparkles,
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 
-export type PageRoute = "home" | "record" | "evaluate" | "dashboard" | "admin";
+export type PageRoute = "home" | "record" | "evaluate" | "certificate" | "dashboard" | "admin";
 
 interface NavbarProps {
   activePage: PageRoute;
@@ -28,6 +28,7 @@ export function Navbar({ activePage, onNavigate }: NavbarProps) {
     { id: "home", label: "ศูนย์ข้อมูลโครงการ", icon: BookOpen },
     { id: "record", label: "บันทึกกิจกรรม", icon: ClipboardEdit },
     { id: "evaluate", label: "ประเมินโครงการ", icon: ClipboardCheck },
+    { id: "certificate", label: "เกียรติบัตร", icon: Award },
     { id: "dashboard", label: "แดชบอร์ดสรุปผล", icon: BarChart3 },
     { id: "admin", label: "ผู้ดูแลระบบ", icon: Shield, adminOnly: true },
   ];
@@ -44,12 +45,16 @@ export function Navbar({ activePage, onNavigate }: NavbarProps) {
     <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur-md no-print">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <button onClick={() => handleNav("home")} className="flex items-center gap-2.5 text-left group">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-900 via-indigo-700 to-sky-500 text-white shadow-sm group-hover:scale-105 transition">
-            <Sparkles className="h-5 w-5 text-amber-300" />
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white p-1 border border-slate-200 shadow-sm group-hover:scale-105 transition">
+            <img
+              src="/images/school-logo.png"
+              alt="ตราโรงเรียนส่วนบุญโญปถัมภ์ ลำพูน"
+              className="h-full w-full object-contain"
+            />
           </div>
           <div>
             <p className="text-sm font-bold leading-tight text-blue-950">SBY Smart Camp 2026</p>
-            <p className="text-[11px] font-medium text-slate-500">ปันสุข สนุกคิด พิชิตการเรียนรู้</p>
+            <p className="text-[11px] font-medium text-slate-500">โรงเรียนส่วนบุญโญปถัมภ์ ลำพูน</p>
           </div>
         </button>
 

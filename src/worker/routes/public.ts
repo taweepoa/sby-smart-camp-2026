@@ -1,5 +1,6 @@
 import { Hono } from "hono";
-import type { AppEnv, ProjectDocumentRow, ProjectSettingsRow } from "../types";
+import { DEFAULT_CERT_SETTINGS } from "../../shared/certificate";
+import type { AppEnv, CertificateRow, ProjectDocumentRow, ProjectSettingsRow, StudentRow } from "../types";
 
 export const publicRoutes = new Hono<AppEnv>();
 
@@ -32,6 +33,12 @@ publicRoutes.get("/overview", async (c) => {
           max_photos_per_student: settings.max_photos_per_student,
           max_video_bytes_per_student: settings.max_video_bytes_per_student,
           r2_soft_limit_bytes: settings.r2_soft_limit_bytes,
+          is_certificate_enabled: (settings.is_certificate_enabled ?? 1) === 1,
+          cert_prefix: settings.cert_prefix || DEFAULT_CERT_SETTINGS.cert_prefix,
+          cert_year: settings.cert_year || DEFAULT_CERT_SETTINGS.cert_year,
+          cert_issue_date: settings.cert_issue_date || DEFAULT_CERT_SETTINGS.cert_issue_date,
+          cert_signer_name: settings.cert_signer_name || DEFAULT_CERT_SETTINGS.cert_signer_name,
+          cert_signer_title: settings.cert_signer_title || DEFAULT_CERT_SETTINGS.cert_signer_title,
         }
       : null,
     documents: docsRes.results,
@@ -40,6 +47,46 @@ publicRoutes.get("/overview", async (c) => {
       completedStudents: statsRes?.completed_students ?? 0,
       evaluatedStudents: statsRes?.evaluated_students ?? 0,
       avgSatisfaction: evalRes?.eval_count ? Math.round(evalRes.avg_score * 100) / 100 : 0,
+    },
+  });
+});
+
+publicRoutes.get("/certificate/verify", async (c) => {
+  const code = (c.req.query("code") || "").trim().toUpperCase();
+  if (!code || code.length > 60) {
+    return c.json({ error: "กรุณาระบุรหัสตรวจสอบเกียรติบัตรให้ถูกต้อง" }, 400);
+  }
+
+  const cert = await c.env.DB.prepare("SELECT * FROM certificates WHERE UPPER(verify_code) = ?")
+    .bind(code)
+    .first<CertificateRow>();
+  if (!cert) {
+    return c.json({ error: "ไม่พบข้อมูลเกียรติบัตรสำหรับรหัสตรวจสอบนี้" }, 404);
+  }
+
+  const [student, settings] = await Promise.all([
+    c.env.DB.prepare(
+      "SELECT prefix, first_name, last_name, grade, room, program, target_school FROM students WHERE student_id = ?"
+    )
+      .bind(cert.student_id)
+      .first<Pick<StudentRow, "prefix" | "first_name" | "last_name" | "grade" | "room" | "program" | "target_school">>(),
+    c.env.DB.prepare("SELECT * FROM project_settings WHERE id = 1").first<ProjectSettingsRow>(),
+  ]);
+
+  if (!student) {
+    return c.json({ error: "ไม่พบข้อมูลผู้ได้รับเกียรติบัตร" }, 404);
+  }
+
+  return c.json({
+    valid: true,
+    certificate: cert,
+    student,
+    settings: {
+      title: settings?.title || "SBY Smart Camp 2026",
+      event_date: settings?.event_date || "วันศุกร์ที่ 11 ธันวาคม พ.ศ. 2569",
+      cert_issue_date: settings?.cert_issue_date || DEFAULT_CERT_SETTINGS.cert_issue_date,
+      cert_signer_name: settings?.cert_signer_name || DEFAULT_CERT_SETTINGS.cert_signer_name,
+      cert_signer_title: settings?.cert_signer_title || DEFAULT_CERT_SETTINGS.cert_signer_title,
     },
   });
 });

@@ -22,6 +22,7 @@ import {
   FileText,
   Printer,
   LogIn,
+  Award,
 } from "lucide-react";
 import {
   ACTIVITY_ROLES,
@@ -33,12 +34,14 @@ import {
   TARGET_SCHOOL_NAMES,
   type ProgramCode,
 } from "../shared/projectData";
+import { buildVerifyUrl, DEFAULT_CERT_SETTINGS, isCertificateEligible } from "../shared/certificate";
 import { parseRosterRows, type RosterParseResult } from "../shared/rosterImport";
 import { formatBytes } from "../shared/stats";
 import { apiFetch } from "../lib/api";
 import { useAuth } from "../contexts/AuthContext";
-import { exportA4PagesToPdf, generateQrDataUrl } from "../utils/pdfGenerator";
+import { exportA4PagesToPdf, exportCertificateToPdf, generateQrDataUrl } from "../utils/pdfGenerator";
 import { BookletPdfView } from "../components/pdf/PdfTemplates";
+import { CertificateTemplate } from "../components/pdf/CertificateTemplate";
 import type {
   ActivityRecord,
   AdminUserRow,
@@ -47,6 +50,7 @@ import type {
   ProjectDocument,
   ProjectSettings,
   StorageStats,
+  StudentCertificatePayload,
   StudentInfo,
 } from "../types/app";
 
@@ -117,15 +121,24 @@ export function AdminPage() {
     r2_soft_limit_gb: 8,
     max_photos_per_student: 6,
     max_video_mb_per_student: 20,
+    is_certificate_enabled: DEFAULT_CERT_SETTINGS.is_certificate_enabled,
+    cert_prefix: DEFAULT_CERT_SETTINGS.cert_prefix,
+    cert_year: DEFAULT_CERT_SETTINGS.cert_year,
+    cert_issue_date: DEFAULT_CERT_SETTINGS.cert_issue_date,
+    cert_signer_name: DEFAULT_CERT_SETTINGS.cert_signer_name,
+    cert_signer_title: DEFAULT_CERT_SETTINGS.cert_signer_title,
   });
   const [newAdminEmail, setNewAdminEmail] = useState("");
   const [newAdminName, setNewAdminName] = useState("");
 
-  // PDF Export
+  // PDF & Certificate Export
   const [pdfBooklet, setPdfBooklet] = useState<BookletPayload | null>(null);
   const [qrMap, setQrMap] = useState<Record<string, string>>({});
   const [pdfProgress, setPdfProgress] = useState<string | null>(null);
   const pdfRef = useRef<HTMLDivElement | null>(null);
+  const [certPayload, setCertPayload] = useState<StudentCertificatePayload | null>(null);
+  const [certQrUrl, setCertQrUrl] = useState("");
+  const certRef = useRef<HTMLDivElement | null>(null);
 
   const loadStudents = async () => {
     const params = new URLSearchParams();
@@ -154,6 +167,15 @@ export function AdminPage() {
         r2_soft_limit_gb: Math.round((stRes.settings.r2_soft_limit_bytes / (1024 * 1024 * 1024)) * 10) / 10,
         max_photos_per_student: stRes.settings.max_photos_per_student,
         max_video_mb_per_student: Math.round(stRes.settings.max_video_bytes_per_student / (1024 * 1024)),
+        is_certificate_enabled:
+          stRes.settings.is_certificate_enabled !== undefined
+            ? Boolean(stRes.settings.is_certificate_enabled)
+            : DEFAULT_CERT_SETTINGS.is_certificate_enabled,
+        cert_prefix: stRes.settings.cert_prefix || DEFAULT_CERT_SETTINGS.cert_prefix,
+        cert_year: stRes.settings.cert_year || DEFAULT_CERT_SETTINGS.cert_year,
+        cert_issue_date: stRes.settings.cert_issue_date || DEFAULT_CERT_SETTINGS.cert_issue_date,
+        cert_signer_name: stRes.settings.cert_signer_name || DEFAULT_CERT_SETTINGS.cert_signer_name,
+        cert_signer_title: stRes.settings.cert_signer_title || DEFAULT_CERT_SETTINGS.cert_signer_title,
       });
     }
   };
@@ -435,6 +457,29 @@ export function AdminPage() {
     }
   };
 
+  const handleExportStudentCertificate = async (studentId: string) => {
+    setPdfProgress("กำลังสร้างเกียรติบัตร PDF...");
+    try {
+      const res = await apiFetch<StudentCertificatePayload>(
+        `/api/admin/students/${encodeURIComponent(studentId)}/certificate`
+      );
+      if (!res.student || !res.certificate) {
+        throw new Error("ไม่สามารถสร้างข้อมูลเกียรติบัตรได้");
+      }
+      const qr = await generateQrDataUrl(buildVerifyUrl(window.location.origin, res.certificate.verify_code));
+      setCertQrUrl(qr);
+      setCertPayload(res);
+      await new Promise((r) => setTimeout(r, 260));
+      if (!certRef.current) throw new Error("ไม่พบพื้นที่สร้างเกียรติบัตร");
+      await exportCertificateToPdf(certRef.current, `เกียรติบัตร_SBY_Smart_Camp_2026_${studentId}.pdf`);
+      await loadStudents();
+    } catch (err) {
+      setFeedback({ type: "error", text: err instanceof Error ? err.message : "ออกเกียรติบัตรไม่สำเร็จ" });
+    } finally {
+      setPdfProgress(null);
+    }
+  };
+
   const handleExportFilteredBooklet = async (mode: "pdf" | "print") => {
     try {
       const params = new URLSearchParams();
@@ -521,6 +566,12 @@ export function AdminPage() {
           r2_soft_limit_bytes: Math.round(settingsForm.r2_soft_limit_gb * 1024 * 1024 * 1024),
           max_photos_per_student: settingsForm.max_photos_per_student,
           max_video_bytes_per_student: settingsForm.max_video_mb_per_student * 1024 * 1024,
+          is_certificate_enabled: settingsForm.is_certificate_enabled,
+          cert_prefix: settingsForm.cert_prefix,
+          cert_year: settingsForm.cert_year,
+          cert_issue_date: settingsForm.cert_issue_date,
+          cert_signer_name: settingsForm.cert_signer_name,
+          cert_signer_title: settingsForm.cert_signer_title,
         }),
       });
       await refreshAuth();
@@ -799,6 +850,19 @@ export function AdminPage() {
                             >
                               <FileDown className="h-4 w-4" />
                             </button>
+                            {isCertificateEligible(s.submission_status, s.has_evaluated) && (
+                              <button
+                                onClick={() => void handleExportStudentCertificate(s.student_id)}
+                                className="rounded-lg border border-amber-200 bg-amber-50 p-1.5 text-amber-700 hover:bg-amber-100"
+                                title={
+                                  s.cert_number
+                                    ? `ดาวน์โหลดเกียรติบัตร (${s.cert_number})`
+                                    : "ออกและดาวน์โหลดเกียรติบัตร PDF"
+                                }
+                              >
+                                <Award className="h-4 w-4" />
+                              </button>
+                            )}
                             {tab === "roster" && (
                               <>
                                 <button
@@ -1049,6 +1113,68 @@ export function AdminPage() {
                   onChange={(e) => setSettingsForm((p) => ({ ...p, max_video_mb_per_student: Number(e.target.value) }))}
                   className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 />
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <p className="text-sm font-bold text-amber-950 flex items-center gap-1.5">
+                  <Award className="h-4 w-4 text-amber-600" />
+                  ตั้งค่าเกียรติบัตรอิเล็กทรอนิกส์ (E-Certificate)
+                </p>
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-amber-900 cursor-pointer">
+                  <span>เปิดให้ดาวน์โหลด</span>
+                  <input
+                    type="checkbox"
+                    checked={settingsForm.is_certificate_enabled}
+                    onChange={(e) => setSettingsForm((p) => ({ ...p, is_certificate_enabled: e.target.checked }))}
+                    className="h-4 w-4 accent-amber-600"
+                  />
+                </label>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">คำนำหน้าเลขที่เกียรติบัตร</label>
+                  <input
+                    value={settingsForm.cert_prefix}
+                    onChange={(e) => setSettingsForm((p) => ({ ...p, cert_prefix: e.target.value }))}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">ปี พ.ศ. เกียรติบัตร</label>
+                  <input
+                    value={settingsForm.cert_year}
+                    onChange={(e) => setSettingsForm((p) => ({ ...p, cert_year: e.target.value }))}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">ข้อความวันที่ออกเกียรติบัตร</label>
+                <input
+                  value={settingsForm.cert_issue_date}
+                  onChange={(e) => setSettingsForm((p) => ({ ...p, cert_issue_date: e.target.value }))}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">ชื่อผู้ลงนามเกียรติบัตร</label>
+                  <input
+                    value={settingsForm.cert_signer_name}
+                    onChange={(e) => setSettingsForm((p) => ({ ...p, cert_signer_name: e.target.value }))}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">ตำแหน่งผู้ลงนาม</label>
+                  <input
+                    value={settingsForm.cert_signer_title}
+                    onChange={(e) => setSettingsForm((p) => ({ ...p, cert_signer_title: e.target.value }))}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                  />
+                </div>
               </div>
             </div>
 
@@ -1307,6 +1433,22 @@ export function AdminPage() {
           style={{ position: "fixed", left: "-10000px", top: 0, width: "794px", zIndex: -1 }}
         >
           <BookletPdfView booklet={pdfBooklet} qrMap={qrMap} includeCover={pdfBooklet.entries.length > 1} />
+        </div>
+      )}
+
+      {/* Off-screen Certificate Render Area */}
+      {certPayload?.student && certPayload?.certificate && (
+        <div
+          ref={certRef}
+          className="print-only-container"
+          style={{ position: "fixed", left: "-10000px", top: 0, width: "1123px", zIndex: -1 }}
+        >
+          <CertificateTemplate
+            student={certPayload.student}
+            certificate={certPayload.certificate}
+            settings={certPayload.settings}
+            qrDataUrl={certQrUrl}
+          />
         </div>
       )}
     </div>

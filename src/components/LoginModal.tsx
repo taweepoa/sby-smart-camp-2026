@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { X, ShieldCheck, AlertCircle, Copy, Check, LogIn, Sparkles } from "lucide-react";
+import { X, AlertCircle, Copy, Check, LogIn, Sparkles } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 
 declare global {
@@ -123,9 +123,13 @@ export function LoginModal() {
           >
             <X className="h-5 w-5" />
           </button>
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 backdrop-blur">
-              <ShieldCheck className="h-5 w-5 text-amber-300" />
+          <div className="flex items-center gap-3">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white p-1.5 shadow-sm">
+              <img
+                src="/images/school-logo.png"
+                alt="ตราโรงเรียนส่วนบุญโญปถัมภ์ ลำพูน"
+                className="h-full w-full object-contain"
+              />
             </div>
             <div>
               <h2 className="text-lg font-semibold leading-tight">เข้าสู่ระบบโรงเรียนส่วนบุญโญปถัมภ์</h2>

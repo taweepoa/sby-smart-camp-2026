@@ -1,14 +1,82 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { detectVideoPlatform, isSafeHttpUrl, normalizeEmail, type VideoLinkItem } from "../../shared/authRules";
+import {
+  buildVerifyCode,
+  DEFAULT_CERT_SETTINGS,
+  formatCertificateNumber,
+  isCertificateEligible,
+  isRecordCompletedForCert,
+} from "../../shared/certificate";
 import { requireAuth } from "../auth";
 import type {
   ActivityRecordRow,
   AppEnv,
+  CertificateRow,
   MediaFileRow,
   ProjectSettingsRow,
   StudentRow,
 } from "../types";
+
+export function resolveCertSettings(settings: ProjectSettingsRow | null) {
+  return {
+    title: settings?.title || "SBY Smart Camp 2026",
+    subtitle: settings?.subtitle || "ปันสุข สนุกคิด พิชิตการเรียนรู้",
+    event_date: settings?.event_date || "วันศุกร์ที่ 11 ธันวาคม พ.ศ. 2569",
+    is_certificate_enabled: (settings?.is_certificate_enabled ?? 1) === 1,
+    cert_prefix: settings?.cert_prefix || DEFAULT_CERT_SETTINGS.cert_prefix,
+    cert_year: settings?.cert_year || DEFAULT_CERT_SETTINGS.cert_year,
+    cert_issue_date: settings?.cert_issue_date || DEFAULT_CERT_SETTINGS.cert_issue_date,
+    cert_signer_name: settings?.cert_signer_name || DEFAULT_CERT_SETTINGS.cert_signer_name,
+    cert_signer_title: settings?.cert_signer_title || DEFAULT_CERT_SETTINGS.cert_signer_title,
+  };
+}
+
+export async function ensureStudentCertificate(
+  db: D1Database,
+  studentId: string,
+  settings: ProjectSettingsRow | null
+): Promise<CertificateRow> {
+  const existing = await db
+    .prepare("SELECT * FROM certificates WHERE student_id = ?")
+    .bind(studentId)
+    .first<CertificateRow>();
+  if (existing) return existing;
+
+  const cfg = resolveCertSettings(settings);
+  const now = new Date().toISOString();
+
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const maxRow = await db.prepare("SELECT COALESCE(MAX(cert_seq), 0) AS max_seq FROM certificates").first<{
+      max_seq: number;
+    }>();
+    const nextSeq = (maxRow?.max_seq ?? 0) + 1;
+    const certNumber = formatCertificateNumber(cfg.cert_prefix, nextSeq, cfg.cert_year);
+    const verifyCode = buildVerifyCode(nextSeq, cfg.cert_year);
+
+    try {
+      await db
+        .prepare(
+          `INSERT INTO certificates (student_id, cert_seq, cert_number, verify_code, issued_at)
+           VALUES (?, ?, ?, ?, ?)`
+        )
+        .bind(studentId, nextSeq, certNumber, verifyCode, now)
+        .run();
+      const created = await db
+        .prepare("SELECT * FROM certificates WHERE student_id = ?")
+        .bind(studentId)
+        .first<CertificateRow>();
+      if (created) return created;
+    } catch {
+      const raced = await db
+        .prepare("SELECT * FROM certificates WHERE student_id = ?")
+        .bind(studentId)
+        .first<CertificateRow>();
+      if (raced) return raced;
+    }
+  }
+  throw new Error("ไม่สามารถออกเลขที่เกียรติบัตรได้ กรุณาลองใหม่อีกครั้ง");
+}
 
 export const studentRoutes = new Hono<AppEnv>();
 
@@ -421,5 +489,51 @@ studentRoutes.get("/booklet", async (c) => {
         media: mediaById.get(student.student_id) || [],
       };
     }),
+  });
+});
+
+studentRoutes.get("/certificate", async (c) => {
+  const studentId = c.get("studentId");
+  const settings = await c.env.DB.prepare("SELECT * FROM project_settings WHERE id = 1").first<ProjectSettingsRow>();
+  const certSettings = resolveCertSettings(settings);
+
+  if (!studentId) {
+    return c.json({
+      eligible: false,
+      hasSubmittedRecord: false,
+      hasEvaluated: false,
+      certificateEnabled: certSettings.is_certificate_enabled,
+      student: null,
+      certificate: null,
+      settings: certSettings,
+    });
+  }
+
+  const [student, evaluation] = await Promise.all([
+    c.env.DB.prepare("SELECT * FROM students WHERE student_id = ?").bind(studentId).first<StudentRow>(),
+    c.env.DB.prepare("SELECT student_id FROM evaluations WHERE student_id = ?").bind(studentId).first<{ student_id: string }>(),
+  ]);
+
+  if (!student) {
+    return c.json({ error: "ไม่พบข้อมูลนักเรียน" }, 404);
+  }
+
+  const hasSubmittedRecord = isRecordCompletedForCert(student.submission_status);
+  const hasEvaluated = student.has_evaluated === 1 && Boolean(evaluation);
+  const eligible = isCertificateEligible(student.submission_status, hasEvaluated) && certSettings.is_certificate_enabled;
+
+  let certificate: CertificateRow | null = null;
+  if (eligible) {
+    certificate = await ensureStudentCertificate(c.env.DB, studentId, settings);
+  }
+
+  return c.json({
+    eligible,
+    hasSubmittedRecord,
+    hasEvaluated,
+    certificateEnabled: certSettings.is_certificate_enabled,
+    student,
+    certificate,
+    settings: certSettings,
   });
 });

@@ -23,6 +23,8 @@ export interface StudentInfo {
   teacher_comment?: string | null;
   reviewed_by?: string | null;
   submitted_at?: string | null;
+  cert_number?: string | null;
+  verify_code?: string | null;
   updated_at?: string;
 }
 
@@ -86,6 +88,61 @@ export interface ProjectSettings {
   max_photos_per_student: number;
   max_video_bytes_per_student: number;
   google_client_id?: string;
+  is_certificate_enabled?: boolean | number;
+  cert_prefix?: string;
+  cert_year?: string;
+  cert_issue_date?: string;
+  cert_signer_name?: string;
+  cert_signer_title?: string;
+}
+
+export interface CertificateRecord {
+  student_id: string;
+  cert_seq: number;
+  cert_number: string;
+  verify_code: string;
+  issued_at: string;
+}
+
+export interface StudentCertificatePayload {
+  eligible: boolean;
+  hasSubmittedRecord: boolean;
+  hasEvaluated: boolean;
+  certificateEnabled: boolean;
+  student: StudentInfo | null;
+  certificate: CertificateRecord | null;
+  settings: {
+    title: string;
+    subtitle: string;
+    event_date: string;
+    is_certificate_enabled: boolean;
+    cert_prefix: string;
+    cert_year: string;
+    cert_issue_date: string;
+    cert_signer_name: string;
+    cert_signer_title: string;
+  };
+}
+
+export interface CertificateVerifyPayload {
+  valid: boolean;
+  certificate: CertificateRecord;
+  student: {
+    prefix: string;
+    first_name: string;
+    last_name: string;
+    grade: string;
+    room: string;
+    program: ProgramCode;
+    target_school: string;
+  };
+  settings: {
+    title: string;
+    event_date: string;
+    cert_issue_date: string;
+    cert_signer_name: string;
+    cert_signer_title: string;
+  };
 }
 
 export interface EvaluationData {
