@@ -160,6 +160,91 @@ adminRoutes.get("/students", async (c) => {
   });
 });
 
+adminRoutes.get("/evaluations", async (c) => {
+  const search = (c.req.query("search") || "").trim().toLowerCase();
+  const program = (c.req.query("program") || "").trim();
+  const grade = (c.req.query("grade") || "").trim();
+  const room = (c.req.query("room") || "").trim();
+  const targetSchool = (c.req.query("targetSchool") || "").trim();
+  const evalStatus = (c.req.query("evalStatus") || "").trim(); // all | evaluated | pending
+
+  const clauses: string[] = [];
+  const params: unknown[] = [];
+
+  if (program && program !== "all") {
+    clauses.push("s.program = ?");
+    params.push(program);
+  }
+  if (grade && grade !== "all") {
+    clauses.push("s.grade = ?");
+    params.push(grade);
+  }
+  if (room && room !== "all") {
+    clauses.push("s.room = ?");
+    params.push(room);
+  }
+  if (targetSchool && targetSchool !== "all") {
+    clauses.push("s.target_school = ?");
+    params.push(targetSchool);
+  }
+  if (evalStatus === "evaluated") {
+    clauses.push("s.has_evaluated = 1");
+  } else if (evalStatus === "pending") {
+    clauses.push("s.has_evaluated = 0");
+  }
+  if (search) {
+    clauses.push(
+      "(LOWER(s.student_id) LIKE ? OR LOWER(s.first_name) LIKE ? OR LOWER(s.last_name) LIKE ? OR LOWER(s.email) LIKE ? OR LOWER(COALESCE(s.bound_email,'')) LIKE ?)"
+    );
+    const like = `%${search}%`;
+    params.push(like, like, like, like, like);
+  }
+
+  const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
+  const sql = `
+    SELECT
+      s.student_id,
+      s.prefix,
+      s.first_name,
+      s.last_name,
+      s.grade,
+      s.room,
+      s.program,
+      s.target_school,
+      s.submission_status,
+      s.has_evaluated,
+      e.q01, e.q02, e.q03, e.q04, e.q05,
+      e.q06, e.q07, e.q08, e.q09, e.q10,
+      e.q11, e.q12, e.q13, e.q14, e.q15,
+      e.avg_score,
+      e.top_learning,
+      e.improvement_suggestion,
+      e.submitted_at AS eval_submitted_at
+    FROM students s
+    LEFT JOIN evaluations e ON e.student_id = s.student_id
+    ${whereSql}
+    ORDER BY s.grade ASC, s.room ASC, s.student_id ASC
+  `;
+
+  const [rowsRes, roomsRes] = await Promise.all([
+    c.env.DB.prepare(sql).bind(...params).all(),
+    c.env.DB.prepare("SELECT DISTINCT room FROM students ORDER BY room ASC").all<{ room: string }>(),
+  ]);
+
+  const rows = rowsRes.results as Array<{ has_evaluated: number }>;
+  const evaluated = rows.filter((r) => r.has_evaluated === 1).length;
+
+  return c.json({
+    students: rowsRes.results,
+    availableRooms: roomsRes.results.map((r) => r.room),
+    counts: {
+      total: rows.length,
+      evaluated,
+      pending: rows.length - evaluated,
+    },
+  });
+});
+
 adminRoutes.post("/students", async (c) => {
   const parsed = studentUpsertSchema.safeParse(await c.req.json().catch(() => ({})));
   if (!parsed.success) {

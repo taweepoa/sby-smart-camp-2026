@@ -35,6 +35,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { compressImageForCamp } from "../utils/imageCompression";
 import { exportA4PagesToPdf, generateQrDataUrl } from "../utils/pdfGenerator";
 import { BookletPdfView } from "../components/pdf/PdfTemplates";
+import { AdminActivityMonitor } from "../components/admin/AdminActivityMonitor";
 import type { ActivityRecord, BookletPayload, MediaFile, ProjectSettings, StudentInfo } from "../types/app";
 
 export function StudentRecordPage({ onNavigate }: { onNavigate?: (page: PageRoute) => void }) {
@@ -139,12 +140,15 @@ export function StudentRecordPage({ onNavigate }: { onNavigate?: (page: PageRout
   }
 
   if (!user.student) {
+    if (user.isAdmin) {
+      return <AdminActivityMonitor />;
+    }
     return (
       <div className="mx-auto max-w-2xl px-4 py-16 text-center">
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-8 space-y-2">
           <h2 className="text-lg font-bold text-amber-900">บัญชีนี้ยังไม่ได้ผูกกับทะเบียนนักเรียน</h2>
           <p className="text-sm text-amber-800">
-            หากคุณเป็นครูผู้ดูแลระบบ สามารถตรวจสอบบันทึกและดาวน์โหลด PDF รายบุคคล/รวมเล่มของนักเรียนได้ที่หน้า <strong>ผู้ดูแลระบบ</strong>
+            กรุณาติดต่อครูผู้ดูแลระบบเพื่อเพิ่มชื่อเข้าสู่ทะเบียนนักเรียน
           </p>
         </div>
       </div>

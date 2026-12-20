@@ -4,6 +4,7 @@ import { EVALUATION_DIMENSIONS, EVALUATION_QUESTIONS, RATING_LABELS } from "../s
 import { isRecordCompletedForCert, isRecordSubmittedForReview } from "../shared/certificate";
 import { apiFetch } from "../lib/api";
 import { useAuth } from "../contexts/AuthContext";
+import { AdminEvaluationMonitor } from "../components/admin/AdminEvaluationMonitor";
 import type { PageRoute } from "../components/Navbar";
 import type { EvaluationData, StudentInfo } from "../types/app";
 
@@ -66,12 +67,15 @@ export function EvaluationPage({ onNavigate }: { onNavigate?: (page: PageRoute) 
   }
 
   if (!user.student) {
+    if (user.isAdmin) {
+      return <AdminEvaluationMonitor />;
+    }
     return (
       <div className="mx-auto max-w-2xl px-4 py-16 text-center">
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-8 space-y-2">
           <h2 className="text-lg font-bold text-amber-900">บัญชีนี้ยังไม่ได้ผูกกับทะเบียนนักเรียน</h2>
           <p className="text-sm text-amber-800">
-            หากคุณเป็นครูผู้ดูแลระบบ สามารถดูผลสรุปแบบประเมินทั้งหมดได้ที่หน้า <strong>แดชบอร์ดสรุปผล</strong>
+            กรุณาติดต่อครูผู้ดูแลระบบเพื่อเพิ่มชื่อเข้าสู่ทะเบียนนักเรียน
           </p>
         </div>
       </div>

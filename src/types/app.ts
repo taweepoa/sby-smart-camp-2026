@@ -279,3 +279,23 @@ export interface AdminUserRow {
   cert_number?: string | null;
   verify_code?: string | null;
 }
+
+export interface AdminStudentEvaluationRow {
+  student_id: string;
+  prefix: string;
+  first_name: string;
+  last_name: string;
+  grade: string;
+  room: string;
+  program: ProgramCode;
+  target_school: string;
+  submission_status: "not_started" | "draft" | "submitted" | "reviewed";
+  has_evaluated: number;
+  q01: number | null; q02: number | null; q03: number | null; q04: number | null; q05: number | null;
+  q06: number | null; q07: number | null; q08: number | null; q09: number | null; q10: number | null;
+  q11: number | null; q12: number | null; q13: number | null; q14: number | null; q15: number | null;
+  avg_score: number | null;
+  top_learning: string | null;
+  improvement_suggestion: string | null;
+  eval_submitted_at: string | null;
+}
