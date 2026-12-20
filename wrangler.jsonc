@@ -1,0 +1,42 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "sby-smart-camp-2026",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-12-19",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.05
+    }
+  },
+  "vars": {
+    "SCHOOL_DOMAIN": "sby.ac.th",
+    "BOOTSTRAP_ADMIN_EMAILS": "taweep@sby.ac.th",
+    "PROJECT_YEAR": "2569",
+    "GOOGLE_CLIENT_ID": "656507171443-7qthpc7p9vcgqqncutjpoqkemc0ccngq.apps.googleusercontent.com"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "sby-smart-camp-2026-db",
+      "database_id": "66bec242-3e75-4832-9894-b676e8b4f2f0"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "FILES_BUCKET",
+      "bucket_name": "sby-smart-camp-2026-files"
+    }
+  ]
+}

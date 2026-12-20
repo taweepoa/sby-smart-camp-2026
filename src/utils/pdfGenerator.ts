@@ -1,0 +1,175 @@
+import QRCode from "qrcode";
+import html2canvas from "html2canvas";
+import jsPDF from "jspdf";
+
+export async function generateQrDataUrl(url: string): Promise<string> {
+  if (!url || !url.trim()) return "";
+  try {
+    return await QRCode.toDataURL(url.trim(), {
+      width: 220,
+      margin: 1,
+      errorCorrectionLevel: "M",
+      color: {
+        dark: "#0f172a",
+        light: "#ffffff",
+      },
+    });
+  } catch {
+    return "";
+  }
+}
+
+export async function waitForImagesAndFonts(container: HTMLElement): Promise<void> {
+  if (typeof document !== "undefined" && document.fonts?.ready) {
+    await document.fonts.ready;
+  }
+  const imgs = Array.from(container.querySelectorAll("img"));
+  await Promise.all(
+    imgs.map(
+      (img) =>
+        new Promise<void>((resolve) => {
+          if (img.complete && img.naturalWidth > 0) {
+            resolve();
+            return;
+          }
+          const done = () => resolve();
+          img.addEventListener("load", done, { once: true });
+          img.addEventListener("error", done, { once: true });
+          setTimeout(done, 4000);
+        })
+    )
+  );
+  // Extra paint tick for Thai glyph shaping
+  await new Promise((r) => setTimeout(r, 120));
+}
+
+export async function exportA4PagesToPdf(
+  container: HTMLElement,
+  filename: string,
+  onProgress?: (current: number, total: number) => void
+): Promise<void> {
+  await waitForImagesAndFonts(container);
+  const pages = Array.from(container.querySelectorAll<HTMLElement>(".pdf-a4-page"));
+  if (pages.length === 0) {
+    throw new Error("ไม่พบหน้าเอกสารสำหรับสร้างไฟล์ PDF");
+  }
+
+  const pdf = new jsPDF({
+    orientation: "portrait",
+    unit: "mm",
+    format: "a4",
+    compress: true,
+  });
+
+  const pdfWidth = 210;
+  const pdfHeight = 297;
+
+  for (let i = 0; i < pages.length; i++) {
+    onProgress?.(i + 1, pages.length);
+    const pageEl = pages[i];
+    const pageId = `sby-pdf-page-${i}`;
+    pageEl.setAttribute("data-pdf-capture-id", pageId);
+
+    const canvas = await html2canvas(pageEl, {
+      scale: 2,
+      useCORS: true,
+      allowTaint: false,
+      backgroundColor: "#ffffff",
+      logging: false,
+      width: pageEl.offsetWidth || 794,
+      height: pageEl.offsetHeight || 1123,
+      windowWidth: pageEl.offsetWidth || 794,
+      onclone: (clonedDoc) => {
+        // Strip Tailwind v4 stylesheets (which emit oklch() colors unsupported by html2canvas 1.4.x)
+        // while keeping Google Fonts (Sarabun / IBM Plex Sans Thai) intact.
+        clonedDoc.querySelectorAll('style, link[rel="stylesheet"]').forEach((node) => {
+          const href = node.getAttribute("href") || "";
+          if (node.tagName === "LINK" && href.includes("fonts.googleapis.com")) {
+            return;
+          }
+          node.remove();
+        });
+
+        const safeStyle = clonedDoc.createElement("style");
+        safeStyle.textContent = `
+          *, *::before, *::after {
+            box-sizing: border-box;
+            border-color: #cbd5e1;
+          }
+          html, body {
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #ffffff !important;
+            color: #0f172a !important;
+            font-family: 'Sarabun', 'IBM Plex Sans Thai', sans-serif !important;
+          }
+          .print-only-container {
+            position: static !important;
+            left: 0 !important;
+            top: 0 !important;
+            z-index: 1 !important;
+            background: #ffffff !important;
+          }
+          .pdf-a4-page {
+            background: #ffffff;
+            color: #0f172a;
+            font-family: 'Sarabun', 'IBM Plex Sans Thai', sans-serif !important;
+          }
+        `;
+        clonedDoc.head.appendChild(safeStyle);
+
+        // Hide sibling pages in the clone so html2canvas only renders the exact target A4 page cleanly
+        clonedDoc.querySelectorAll<HTMLElement>(".pdf-a4-page").forEach((el) => {
+          if (el.getAttribute("data-pdf-capture-id") !== pageId) {
+            el.style.display = "none";
+          } else {
+            el.style.position = "relative";
+            el.style.left = "0";
+            el.style.top = "0";
+            el.style.margin = "0";
+          }
+        });
+      },
+    });
+    pageEl.removeAttribute("data-pdf-capture-id");
+
+    const imgData = canvas.toDataURL("image/jpeg", 0.92);
+    if (i > 0) pdf.addPage("a4", "portrait");
+    pdf.addImage(imgData, "JPEG", 0, 0, pdfWidth, pdfHeight, undefined, "FAST");
+  }
+
+  const safeName = filename.endsWith(".pdf") ? filename : `${filename}.pdf`;
+  pdf.save(safeName);
+}
+
+export function formatThaiDate(iso?: string | null): string {
+  if (!iso) return "-";
+  try {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleDateString("th-TH", {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
+  } catch {
+    return iso;
+  }
+}
+
+export function formatThaiDateTime(iso?: string | null): string {
+  if (!iso) return "-";
+  try {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleString("th-TH", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return iso;
+  }
+}
