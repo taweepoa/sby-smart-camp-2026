@@ -11,10 +11,13 @@ import {
   ShieldCheck,
   AlertCircle,
   Search,
+  Star,
+  Clock,
+  MessageSquare,
 } from "lucide-react";
 import { apiFetch } from "../lib/api";
 import { useAuth } from "../contexts/AuthContext";
-import { buildVerifyUrl } from "../shared/certificate";
+import { buildVerifyUrl, getStarLevelMeta } from "../shared/certificate";
 import { PROGRAM_MAP } from "../shared/projectData";
 import {
   exportCertificateToPdf,
@@ -157,7 +160,7 @@ export function CertificatePage({ onNavigate, initialVerifyCode = "" }: Certific
               เกียรติบัตรอิเล็กทรอนิกส์ (E-Certificate)
             </h1>
             <p className="text-sm text-sky-100 mt-1">
-              สำหรับนักเรียนจิตอาสา (ที่บันทึกกิจกรรมและประเมินโครงการครบ 2 ขั้นตอน) และครูผู้ร่วมดำเนินการจัดกิจกรรม SBY Smart Camp 2026
+              สำหรับนักเรียนจิตอาสา (ที่บันทึกกิจกรรม ประเมินโครงการ และได้รับการตรวจอนุมัติจากครูแล้ว) และครูผู้ร่วมดำเนินการจัดกิจกรรม
             </p>
           </div>
         </div>
@@ -212,6 +215,13 @@ export function CertificatePage({ onNavigate, initialVerifyCode = "" }: Certific
                         กิจกรรม: ปฏิบัติหน้าที่จิตอาสาและจัดกิจกรรมโครงการ {verifyResult.settings.title} ณ{" "}
                         <strong>{verifyResult.student.target_school}</strong> (โรงเรียนเครือข่าย)
                       </p>
+                      {getStarLevelMeta(verifyResult.starRating) && (
+                        <p className="text-xs font-semibold text-amber-800 mt-1 flex items-center gap-1">
+                          <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
+                          ผลการประเมินการบันทึกกิจกรรม: {getStarLevelMeta(verifyResult.starRating)!.label} (
+                          {getStarLevelMeta(verifyResult.starRating)!.stars} ดาว)
+                        </p>
+                      )}
                     </>
                   ) : null}
                   <p className="text-xs text-emerald-800 mt-0.5">
@@ -365,74 +375,144 @@ export function CertificatePage({ onNavigate, initialVerifyCode = "" }: Certific
         </div>
       ) : data ? (
         <div className="space-y-6">
-          {/* 2-Step Eligibility Checklist */}
+          {/* 3-Step Eligibility Checklist */}
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
-            <h2 className="text-base font-bold text-blue-950">เงื่อนไขการรับเกียรติบัตร (ครบ 2 ขั้นตอน)</h2>
-            <div className="grid gap-4 md:grid-cols-2">
+            <h2 className="text-base font-bold text-blue-950">ขั้นตอนการรับเกียรติบัตร (ครบทั้ง 3 ขั้นตอน)</h2>
+            <div className="grid gap-4 md:grid-cols-3">
+              {/* Step 1: Activity Record */}
               <div
-                className={`rounded-xl border p-4 flex items-start justify-between gap-3 ${
+                className={`rounded-xl border p-4 flex flex-col justify-between gap-3 ${
                   data.hasSubmittedRecord
                     ? "border-emerald-200 bg-emerald-50/70"
                     : "border-amber-200 bg-amber-50/70"
                 }`}
               >
-                <div className="flex items-start gap-3">
+                <div className="flex items-start gap-2.5">
                   {data.hasSubmittedRecord ? (
                     <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
                   ) : (
                     <Circle className="h-5 w-5 text-amber-500 shrink-0 mt-0.5" />
                   )}
                   <div>
-                    <p className="text-sm font-bold text-slate-900">1. บันทึกและยืนยันส่งข้อมูลกิจกรรม</p>
+                    <p className="text-sm font-bold text-slate-900">1. ส่งบันทึกกิจกรรม</p>
                     <p className="text-xs text-slate-600 mt-0.5">
                       {data.hasSubmittedRecord
-                        ? "ส่งบันทึกกิจกรรมเรียบร้อยแล้ว"
-                        : "กรุณากรอกข้อมูลและกดปุ่ม “ยืนยันส่งบันทึกกิจกรรม” (ฉบับร่างยังไม่นับว่าสมบูรณ์)"}
+                        ? "ส่งบันทึกข้อมูลกิจกรรมเรียบร้อยแล้ว"
+                        : data.teacherComment
+                        ? "ครูส่งกลับให้แก้ไขเพิ่มเติม กรุณาแก้ไขและกดส่งใหม่อีกครั้ง"
+                        : "กรุณากรอกข้อมูลและกด “ยืนยันส่งบันทึกกิจกรรม”"}
                     </p>
                   </div>
                 </div>
                 {!data.hasSubmittedRecord && (
                   <button
                     onClick={() => onNavigate("record")}
-                    className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-blue-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800"
+                    className="w-fit inline-flex items-center gap-1 rounded-lg bg-blue-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-800"
                   >
-                    ไปบันทึก <ArrowRight className="h-3.5 w-3.5" />
+                    {data.teacherComment ? "ไปแก้ไขบันทึก" : "ไปบันทึกกิจกรรม"} <ArrowRight className="h-3.5 w-3.5" />
                   </button>
                 )}
               </div>
 
+              {/* Step 2: Evaluation */}
               <div
-                className={`rounded-xl border p-4 flex items-start justify-between gap-3 ${
+                className={`rounded-xl border p-4 flex flex-col justify-between gap-3 ${
                   data.hasEvaluated
                     ? "border-emerald-200 bg-emerald-50/70"
                     : "border-amber-200 bg-amber-50/70"
                 }`}
               >
-                <div className="flex items-start gap-3">
+                <div className="flex items-start gap-2.5">
                   {data.hasEvaluated ? (
                     <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
                   ) : (
                     <Circle className="h-5 w-5 text-amber-500 shrink-0 mt-0.5" />
                   )}
                   <div>
-                    <p className="text-sm font-bold text-slate-900">2. ทำแบบประเมินผลโครงการ</p>
+                    <p className="text-sm font-bold text-slate-900">2. ทำแบบประเมินโครงการ</p>
                     <p className="text-xs text-slate-600 mt-0.5">
                       {data.hasEvaluated
                         ? "ส่งแบบประเมินโครงการครบ 15 ข้อแล้ว"
-                        : "กรุณาร่วมทำแบบประเมินผลโครงการในภาพรวมให้ครบทั้ง 15 ข้อ"}
+                        : "กรุณาร่วมทำแบบประเมินผลโครงการให้ครบทั้ง 15 ข้อ"}
                     </p>
                   </div>
                 </div>
                 {!data.hasEvaluated && (
                   <button
                     onClick={() => onNavigate("evaluate")}
-                    className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-800"
+                    className="w-fit inline-flex items-center gap-1 rounded-lg bg-sky-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-800"
                   >
-                    ไปประเมิน <ArrowRight className="h-3.5 w-3.5" />
+                    ไปทำแบบประเมิน <ArrowRight className="h-3.5 w-3.5" />
                   </button>
                 )}
               </div>
+
+              {/* Step 3: Teacher Review & Approval */}
+              <div
+                className={`rounded-xl border p-4 flex flex-col justify-between gap-2 ${
+                  data.isApproved
+                    ? "border-emerald-200 bg-emerald-50/70"
+                    : data.hasSubmittedRecord
+                    ? "border-sky-200 bg-sky-50/70"
+                    : "border-slate-200 bg-slate-50"
+                }`}
+              >
+                <div className="flex items-start gap-2.5">
+                  {data.isApproved ? (
+                    <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
+                  ) : data.hasSubmittedRecord ? (
+                    <Clock className="h-5 w-5 text-sky-600 shrink-0 mt-0.5" />
+                  ) : (
+                    <Circle className="h-5 w-5 text-slate-400 shrink-0 mt-0.5" />
+                  )}
+                  <div>
+                    <p className="text-sm font-bold text-slate-900">3. ครูตรวจอนุมัติผ่าน</p>
+                    {data.isApproved ? (
+                      <div className="mt-0.5 space-y-1">
+                        <p className="text-xs text-emerald-800 font-medium">อนุมัติผ่านเรียบร้อยแล้ว</p>
+                        {getStarLevelMeta(data.starRating) && (
+                          <div className="inline-flex items-center gap-1 rounded-full bg-amber-100 border border-amber-300 px-2 py-0.5 text-[11px] font-bold text-amber-900">
+                            <Star className="h-3 w-3 fill-amber-500 text-amber-600" />
+                            {getStarLevelMeta(data.starRating)!.stars} ดาว · {getStarLevelMeta(data.starRating)!.label}
+                          </div>
+                        )}
+                      </div>
+                    ) : data.hasSubmittedRecord ? (
+                      <p className="text-xs text-sky-800 mt-0.5">
+                        รอครูตรวจสอบข้อมูลกิจกรรมและกดอนุมัติ (เมื่ออนุมัติแล้วระบบจะออกเลขที่เกียรติบัตรให้ทันที)
+                      </p>
+                    ) : (
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        {data.teacherComment
+                          ? "ครูส่งกลับให้ปรับปรุงข้อมูลก่อนอนุมัติ"
+                          : "รอส่งบันทึกกิจกรรมเพื่อให้ครูตรวจสอบ"}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
             </div>
+
+            {data.teacherComment && (
+              <div
+                className={`rounded-xl border p-4 flex items-start gap-3 ${
+                  data.isApproved
+                    ? "border-emerald-200 bg-emerald-50/70"
+                    : "border-amber-300 bg-amber-50"
+                }`}
+              >
+                <MessageSquare
+                  className={`h-5 w-5 shrink-0 mt-0.5 ${data.isApproved ? "text-emerald-700" : "text-amber-700"}`}
+                />
+                <div className="text-sm">
+                  <p className={`text-xs font-bold ${data.isApproved ? "text-emerald-900" : "text-amber-900"}`}>
+                    {data.isApproved ? "ความเห็น/คำชื่นชมจากครูผู้ตรวจ" : "ข้อเสนอแนะจากครูผู้ตรวจ (กรุณาปรับปรุงแก้ไข)"}
+                    {data.reviewedBy ? ` (${data.reviewedBy})` : ""}
+                  </p>
+                  <p className="text-slate-800 mt-1 whitespace-pre-wrap">{data.teacherComment}</p>
+                </div>
+              </div>
+            )}
 
             {!data.certificateEnabled && (
               <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -446,9 +526,17 @@ export function CertificatePage({ onNavigate, initialVerifyCode = "" }: Certific
             <div className="rounded-2xl border border-amber-200 bg-white p-6 shadow-sm space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
                 <div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
-                    <CheckCircle2 className="h-3.5 w-3.5" /> ผ่านเงื่อนไขครบทั้ง 2 ขั้นตอน — พร้อมดาวน์โหลดเกียรติบัตร
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
+                      <CheckCircle2 className="h-3.5 w-3.5" /> ครูอนุมัติผ่านครบทุกขั้นตอน — พร้อมดาวน์โหลดเกียรติบัตร
+                    </span>
+                    {getStarLevelMeta(data.starRating) && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 border border-amber-300 px-2.5 py-1 text-xs font-bold text-amber-900">
+                        <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-600" />
+                        {getStarLevelMeta(data.starRating)!.label} ({getStarLevelMeta(data.starRating)!.stars} ดาว)
+                      </span>
+                    )}
+                  </div>
                   <p className="text-xs text-slate-500 mt-1.5">
                     เลขที่เกียรติบัตร: <strong className="text-blue-950">{data.certificate.cert_number}</strong> · รหัสตรวจสอบ:{" "}
                     <code className="rounded bg-slate-100 px-1.5 py-0.5 text-blue-900">{data.certificate.verify_code}</code>
@@ -505,6 +593,7 @@ export function CertificatePage({ onNavigate, initialVerifyCode = "" }: Certific
                     <CertificateTemplate
                       student={data.student}
                       certificate={data.certificate}
+                      starRating={data.starRating}
                       settings={data.settings}
                       qrDataUrl={qrDataUrl}
                     />
@@ -531,6 +620,7 @@ export function CertificatePage({ onNavigate, initialVerifyCode = "" }: Certific
                 <CertificateTemplate
                   student={data.student}
                   certificate={data.certificate}
+                  starRating={data.starRating}
                   settings={data.settings}
                   qrDataUrl={qrDataUrl}
                 />

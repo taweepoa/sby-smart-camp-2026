@@ -17,7 +17,9 @@ import {
   MessageSquare,
   Award,
   ArrowRight,
+  Star,
 } from "lucide-react";
+import { getStarLevelMeta } from "../shared/certificate";
 import type { PageRoute } from "../components/Navbar";
 import {
   ACTIVITY_ROLES,
@@ -54,6 +56,7 @@ export function StudentRecordPage({ onNavigate }: { onNavigate?: (page: PageRout
   const [recordStatus, setRecordStatus] = useState<"not_started" | "draft" | "submitted" | "reviewed">("not_started");
   const [teacherComment, setTeacherComment] = useState("");
   const [reviewedBy, setReviewedBy] = useState<string | null>(null);
+  const [starRating, setStarRating] = useState(0);
 
   const [newVideoTitle, setNewVideoTitle] = useState("");
   const [newVideoUrl, setNewVideoUrl] = useState("");
@@ -96,6 +99,7 @@ export function StudentRecordPage({ onNavigate }: { onNavigate?: (page: PageRout
         setVideoLinks(meRes.record.video_links || []);
         setTeacherComment(meRes.record.teacher_comment || "");
         setReviewedBy(meRes.record.reviewed_by || null);
+        setStarRating(meRes.record.star_rating || 0);
       }
       setMedia(meRes.media || []);
     } catch (e) {
@@ -427,14 +431,41 @@ export function StudentRecordPage({ onNavigate }: { onNavigate?: (page: PageRout
         </div>
       </div>
 
-      {teacherComment && (
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 flex items-start gap-3 no-print">
-          <MessageSquare className="h-5 w-5 text-emerald-700 shrink-0 mt-0.5" />
-          <div>
-            <p className="text-xs font-bold text-emerald-800">
-              ความเห็นครูที่ปรึกษา / ผู้ตรวจสอบ {reviewedBy ? `(${reviewedBy})` : ""}
-            </p>
-            <p className="text-sm text-emerald-950 mt-0.5 whitespace-pre-wrap">{teacherComment}</p>
+      {(teacherComment || (recordStatus === "reviewed" && starRating > 0)) && (
+        <div
+          className={`rounded-2xl border p-4 flex items-start gap-3 no-print ${
+            recordStatus === "reviewed"
+              ? "border-emerald-200 bg-emerald-50"
+              : "border-amber-300 bg-amber-50"
+          }`}
+        >
+          <MessageSquare
+            className={`h-5 w-5 shrink-0 mt-0.5 ${recordStatus === "reviewed" ? "text-emerald-700" : "text-amber-700"}`}
+          />
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className={`text-xs font-bold ${recordStatus === "reviewed" ? "text-emerald-800" : "text-amber-900"}`}>
+                {recordStatus === "reviewed"
+                  ? "ผลการตรวจสอบและคำชื่นชมจากครู"
+                  : "ครูส่งกลับให้แก้ไขเพิ่มเติม"}
+                {reviewedBy ? ` (${reviewedBy})` : ""}
+              </p>
+              {recordStatus === "reviewed" && getStarLevelMeta(starRating) && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 border border-amber-300 px-2.5 py-0.5 text-xs font-bold text-amber-900">
+                  <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-600" />
+                  {getStarLevelMeta(starRating)!.stars} ดาว · {getStarLevelMeta(starRating)!.label}
+                </span>
+              )}
+            </div>
+            {teacherComment && (
+              <p
+                className={`text-sm whitespace-pre-wrap ${
+                  recordStatus === "reviewed" ? "text-emerald-950" : "text-amber-950"
+                }`}
+              >
+                {teacherComment}
+              </p>
+            )}
           </div>
         </div>
       )}
@@ -455,33 +486,45 @@ export function StudentRecordPage({ onNavigate }: { onNavigate?: (page: PageRout
       {(recordStatus === "submitted" || recordStatus === "reviewed") && onNavigate && (
         <div
           className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print ${
-            hasEvaluated
+            recordStatus === "reviewed" && hasEvaluated
               ? "border-amber-300 bg-gradient-to-r from-amber-50 to-yellow-50"
               : "border-sky-200 bg-sky-50"
           }`}
         >
           <div className="flex items-center gap-3">
-            <Award className={`h-6 w-6 shrink-0 ${hasEvaluated ? "text-amber-600" : "text-sky-700"}`} />
+            <Award
+              className={`h-6 w-6 shrink-0 ${
+                recordStatus === "reviewed" && hasEvaluated ? "text-amber-600" : "text-sky-700"
+              }`}
+            />
             <div>
               <p className="text-sm font-bold text-slate-900">
-                {hasEvaluated
-                  ? "คุณทำครบทั้งบันทึกกิจกรรมและแบบประเมินแล้ว — รับเกียรติบัตรได้ทันที!"
-                  : "ส่งบันทึกกิจกรรมแล้ว! ขั้นตอนสุดท้าย: ทำแบบประเมินโครงการเพื่อรับเกียรติบัตร"}
+                {recordStatus === "reviewed" && hasEvaluated
+                  ? "ครูอนุมัติผ่านและคุณทำแบบประเมินครบแล้ว — รับเกียรติบัตรได้ทันที!"
+                  : !hasEvaluated
+                  ? "ส่งบันทึกกิจกรรมแล้ว! ขั้นตอนถัดไป: ทำแบบประเมินโครงการ (และรอครูตรวจอนุมัติเพื่อรับเกียรติบัตร)"
+                  : "ส่งบันทึกกิจกรรมและแบบประเมินครบแล้ว — รอครูตรวจสอบและอนุมัติผ่านเพื่อรับเกียรติบัตร"}
               </p>
               <p className="text-xs text-slate-600">
-                {hasEvaluated
-                  ? "ดาวน์โหลดเกียรติบัตรอิเล็กทรอนิกส์ (PDF A4 / PNG) พร้อมรหัสตรวจสอบความถูกต้องได้ทันที"
-                  : "เมื่อทำแบบประเมินครบ 15 ข้อ ระบบจะปลดล็อกปุ่มดาวน์โหลดเกียรติบัตรให้อัตโนมัติ"}
+                {recordStatus === "reviewed" && hasEvaluated
+                  ? "ดาวน์โหลดเกียรติบัตรอิเล็กทรอนิกส์ (PDF A4 / PNG) พร้อมดาวและระดับผลการประเมินได้ทันที"
+                  : "เมื่อครูตรวจอนุมัติผ่าน ระบบจะออกเลขที่เกียรติบัตรพร้อมระดับดาว 1–5 ดาวให้โดยอัตโนมัติ"}
               </p>
             </div>
           </div>
           <button
-            onClick={() => onNavigate(hasEvaluated ? "certificate" : "evaluate")}
+            onClick={() => onNavigate(!hasEvaluated ? "evaluate" : "certificate")}
             className={`shrink-0 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white transition ${
-              hasEvaluated ? "bg-amber-600 hover:bg-amber-700" : "bg-sky-700 hover:bg-sky-800"
+              recordStatus === "reviewed" && hasEvaluated
+                ? "bg-amber-600 hover:bg-amber-700"
+                : "bg-sky-700 hover:bg-sky-800"
             }`}
           >
-            {hasEvaluated ? "ไปรับเกียรติบัตร" : "ทำแบบประเมินโครงการ"}
+            {recordStatus === "reviewed" && hasEvaluated
+              ? "ไปรับเกียรติบัตร"
+              : !hasEvaluated
+              ? "ทำแบบประเมินโครงการ"
+              : "ดูสถานะเกียรติบัตร"}
             <ArrowRight className="h-3.5 w-3.5" />
           </button>
         </div>

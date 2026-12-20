@@ -7,21 +7,37 @@ import {
   computeTeacherPreferredSeq,
   formatCertificateNumber,
   formatTeacherCertificateNumber,
+  getStarLevelMeta,
   isCertificateEligible,
   isRecordCompletedForCert,
+  isRecordSubmittedForReview,
 } from "../shared/certificate";
 
-describe("certificate eligibility and numbering", () => {
-  it("requires submitted or reviewed activity record AND completed evaluation", () => {
+describe("certificate eligibility, star levels, and numbering", () => {
+  it("requires teacher approval (reviewed) AND completed evaluation for student certificate", () => {
+    expect(isRecordSubmittedForReview("not_started")).toBe(false);
+    expect(isRecordSubmittedForReview("draft")).toBe(false);
+    expect(isRecordSubmittedForReview("submitted")).toBe(true);
+    expect(isRecordSubmittedForReview("reviewed")).toBe(true);
+
     expect(isRecordCompletedForCert("not_started")).toBe(false);
     expect(isRecordCompletedForCert("draft")).toBe(false);
-    expect(isRecordCompletedForCert("submitted")).toBe(true);
+    expect(isRecordCompletedForCert("submitted")).toBe(false);
     expect(isRecordCompletedForCert("reviewed")).toBe(true);
 
     expect(isCertificateEligible("draft", 1)).toBe(false);
-    expect(isCertificateEligible("submitted", 0)).toBe(false);
-    expect(isCertificateEligible("submitted", 1)).toBe(true);
+    expect(isCertificateEligible("submitted", 1)).toBe(false);
+    expect(isCertificateEligible("reviewed", 0)).toBe(false);
     expect(isCertificateEligible("reviewed", 1)).toBe(true);
+  });
+
+  it("maps 1-5 star ratings to official Thai distinction levels", () => {
+    expect(getStarLevelMeta(0)).toBeNull();
+    expect(getStarLevelMeta(5)?.label).toBe("ระดับดีเยี่ยม");
+    expect(getStarLevelMeta(4)?.label).toBe("ระดับดีมาก");
+    expect(getStarLevelMeta(3)?.label).toBe("ระดับดี");
+    expect(getStarLevelMeta(2)?.label).toBe("ระดับผ่านเกณฑ์");
+    expect(getStarLevelMeta(1)?.label).toBe("ระดับเข้าร่วมกิจกรรม");
   });
 
   it("formats unified Thai certificate numbers for teachers (1..11) and students (12+)", () => {

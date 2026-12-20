@@ -1,3 +1,4 @@
+import { getStarLevelMeta } from "../../shared/certificate";
 import { PROGRAM_MAP } from "../../shared/projectData";
 import type { CertificateRecord, StudentInfo, TeacherRecipient } from "../../types/app";
 
@@ -8,6 +9,7 @@ export interface CertificateTemplateProps {
   > | null;
   teacher?: TeacherRecipient | null;
   certificate: CertificateRecord;
+  starRating?: number;
   settings: {
     title: string;
     event_date: string;
@@ -16,6 +18,19 @@ export interface CertificateTemplateProps {
     cert_signer_title: string;
   };
   qrDataUrl?: string;
+}
+
+function CertStarIcon({ filled }: { filled: boolean }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" style={{ display: "inline-block", flexShrink: 0 }}>
+      <path
+        d="M12 2.2l2.92 5.91 6.53.95-4.72 4.6 1.11 6.5L12 17.09l-5.84 3.07 1.11-6.5-4.72-4.6 6.53-.95L12 2.2z"
+        fill={filled ? "#eab308" : "#e2e8f0"}
+        stroke={filled ? "#b45309" : "#cbd5e1"}
+        strokeWidth="1.2"
+      />
+    </svg>
+  );
 }
 
 function CornerOrnament({ position }: { position: "tl" | "tr" | "bl" | "br" }) {
@@ -51,10 +66,12 @@ export function CertificateTemplate({
   student,
   teacher,
   certificate,
+  starRating,
   settings,
   qrDataUrl,
 }: CertificateTemplateProps) {
   const isTeacher = Boolean(teacher && !student);
+  const starMeta = !isTeacher ? getStarLevelMeta(starRating) : null;
   const prog = student ? PROGRAM_MAP[student.program] : null;
   const fullName = isTeacher
     ? (teacher?.display_name || teacher?.email || "").trim()
@@ -298,16 +315,51 @@ export function CertificateTemplate({
                 “{settings.title} : ปันสุข สนุกคิด พิชิตการเรียนรู้”
               </div>
 
-              <div style={{ fontSize: "15.5px", color: "#334155", marginTop: "6px", lineHeight: 1.45 }}>
+              <div style={{ fontSize: "15.5px", color: "#334155", marginTop: "5px", lineHeight: 1.4 }}>
                 {isTeacher
                   ? `กิจกรรมพัฒนาผู้เรียนห้องเรียนพิเศษ (SMTE · STEM · Gifted Math) · ${settings.event_date}`
                   : `ณ ${student?.target_school || ""} · ${settings.event_date}`}
               </div>
 
-              <div style={{ fontSize: "14.5px", fontWeight: 500, color: "#1e293b", marginTop: "6px", lineHeight: 1.45 }}>
+              {starMeta && (
+                <div style={{ marginTop: "8px", display: "flex", justifyContent: "center" }}>
+                  <div
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "8px",
+                      minHeight: "34px",
+                      padding: "0 16px",
+                      borderRadius: "9999px",
+                      backgroundColor: "#fef9e7",
+                      border: "1.5px solid #d4af37",
+                    }}
+                  >
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: "2px" }}>
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <CertStarIcon key={n} filled={n <= starMeta.stars} />
+                      ))}
+                    </span>
+                    <span
+                      className="cert-star-badge-text"
+                      style={{
+                        fontSize: "14px",
+                        fontWeight: 700,
+                        color: "#92400e",
+                        lineHeight: 1.4,
+                        display: "inline-block",
+                      }}
+                    >
+                      ผลการประเมินการบันทึกกิจกรรม : {starMeta.label} ({starMeta.stars} ดาว)
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              <div style={{ fontSize: "14px", fontWeight: 500, color: "#1e293b", marginTop: "6px", lineHeight: 1.4 }}>
                 ขออำนวยพรให้ประสบความสุข ความเจริญ และก้าวหน้าทางการศึกษาสืบไป
               </div>
-              <div style={{ fontSize: "15px", fontWeight: 600, color: "#102a68", marginTop: "4px", lineHeight: 1.4 }}>
+              <div style={{ fontSize: "14.5px", fontWeight: 600, color: "#102a68", marginTop: "3px", lineHeight: 1.4 }}>
                 {settings.cert_issue_date}
               </div>
             </div>

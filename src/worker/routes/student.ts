@@ -11,6 +11,7 @@ import {
   formatTeacherCertificateNumber,
   isCertificateEligible,
   isRecordCompletedForCert,
+  isRecordSubmittedForReview,
   normalizeStartNumber,
 } from "../../shared/certificate";
 import { requireAuth } from "../auth";
@@ -473,7 +474,17 @@ studentRoutes.put("/evaluation", async (c) => {
   ]);
 
   const saved = await c.env.DB.prepare("SELECT * FROM evaluations WHERE student_id = ?").bind(studentId).first();
-  return c.json({ evaluation: saved });
+
+  // If teacher already approved this student's activity record, immediately issue certificate number now
+  let certificate: CertificateRow | null = null;
+  if (isRecordCompletedForCert(student.submission_status)) {
+    const fullSettings = await c.env.DB.prepare("SELECT * FROM project_settings WHERE id = 1").first<ProjectSettingsRow>();
+    if ((fullSettings?.is_certificate_enabled ?? 1) === 1) {
+      certificate = await ensureStudentCertificate(c.env.DB, studentId, fullSettings);
+    }
+  }
+
+  return c.json({ evaluation: saved, certificate });
 });
 
 studentRoutes.get("/booklet", async (c) => {
@@ -611,6 +622,10 @@ studentRoutes.get("/certificate", async (c) => {
       eligible: false,
       hasSubmittedRecord: false,
       hasEvaluated: false,
+      isApproved: false,
+      starRating: 0,
+      teacherComment: "",
+      reviewedBy: null,
       certificateEnabled: certSettings.is_certificate_enabled,
       student: null,
       certificate: null,
@@ -619,8 +634,11 @@ studentRoutes.get("/certificate", async (c) => {
     });
   }
 
-  const [student, evaluation] = await Promise.all([
+  const [student, record, evaluation] = await Promise.all([
     c.env.DB.prepare("SELECT * FROM students WHERE student_id = ?").bind(studentId).first<StudentRow>(),
+    c.env.DB.prepare("SELECT status, star_rating, teacher_comment, reviewed_by FROM activity_records WHERE student_id = ?")
+      .bind(studentId)
+      .first<{ status: string; star_rating: number; teacher_comment: string; reviewed_by: string | null }>(),
     c.env.DB.prepare("SELECT student_id FROM evaluations WHERE student_id = ?").bind(studentId).first<{ student_id: string }>(),
   ]);
 
@@ -628,8 +646,9 @@ studentRoutes.get("/certificate", async (c) => {
     return c.json({ error: "ไม่พบข้อมูลนักเรียน" }, 404);
   }
 
-  const hasSubmittedRecord = isRecordCompletedForCert(student.submission_status);
+  const hasSubmittedRecord = isRecordSubmittedForReview(student.submission_status);
   const hasEvaluated = student.has_evaluated === 1 && Boolean(evaluation);
+  const isApproved = isRecordCompletedForCert(student.submission_status);
   const eligible = isCertificateEligible(student.submission_status, hasEvaluated) && certSettings.is_certificate_enabled;
 
   let certificate: CertificateRow | null = null;
@@ -641,6 +660,10 @@ studentRoutes.get("/certificate", async (c) => {
     eligible,
     hasSubmittedRecord,
     hasEvaluated,
+    isApproved,
+    starRating: isApproved ? (record?.star_rating ?? 0) : 0,
+    teacherComment: record?.teacher_comment || "",
+    reviewedBy: record?.reviewed_by || null,
     certificateEnabled: certSettings.is_certificate_enabled,
     student,
     certificate,

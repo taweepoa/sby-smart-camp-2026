@@ -84,11 +84,16 @@ publicRoutes.get("/certificate/verify", async (c) => {
   };
 
   if (studentCert) {
-    const student = await c.env.DB.prepare(
-      "SELECT prefix, first_name, last_name, grade, room, program, target_school FROM students WHERE student_id = ?"
-    )
-      .bind(studentCert.student_id)
-      .first<Pick<StudentRow, "prefix" | "first_name" | "last_name" | "grade" | "room" | "program" | "target_school">>();
+    const [student, rec] = await Promise.all([
+      c.env.DB.prepare(
+        "SELECT prefix, first_name, last_name, grade, room, program, target_school FROM students WHERE student_id = ?"
+      )
+        .bind(studentCert.student_id)
+        .first<Pick<StudentRow, "prefix" | "first_name" | "last_name" | "grade" | "room" | "program" | "target_school">>(),
+      c.env.DB.prepare("SELECT star_rating FROM activity_records WHERE student_id = ?")
+        .bind(studentCert.student_id)
+        .first<{ star_rating: number }>(),
+    ]);
 
     if (!student) {
       return c.json({ error: "ไม่พบข้อมูลผู้ได้รับเกียรติบัตร" }, 404);
@@ -98,6 +103,7 @@ publicRoutes.get("/certificate/verify", async (c) => {
       valid: true,
       recipientType: "student",
       certificate: studentCert,
+      starRating: rec?.star_rating ?? 0,
       student,
       teacher: null,
       settings: certSettings,

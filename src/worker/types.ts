@@ -94,6 +94,7 @@ export interface ActivityRecordRow {
   suggestions_text: string;
   video_links_json: string;
   status: "draft" | "submitted" | "reviewed";
+  star_rating?: number;
   teacher_comment: string;
   reviewed_by: string | null;
   reviewed_at: string | null;

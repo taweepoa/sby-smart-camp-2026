@@ -22,6 +22,7 @@ export interface StudentInfo {
   video_link_count?: number;
   teacher_comment?: string | null;
   reviewed_by?: string | null;
+  star_rating?: number;
   submitted_at?: string | null;
   cert_number?: string | null;
   verify_code?: string | null;
@@ -41,6 +42,7 @@ export interface ActivityRecord {
   suggestions_text: string;
   video_links: VideoLinkItem[];
   status: "draft" | "submitted" | "reviewed";
+  star_rating?: number;
   teacher_comment: string;
   reviewed_by: string | null;
   reviewed_at: string | null;
@@ -134,6 +136,10 @@ export interface StudentCertificatePayload {
   eligible: boolean;
   hasSubmittedRecord: boolean;
   hasEvaluated: boolean;
+  isApproved: boolean;
+  starRating: number;
+  teacherComment: string;
+  reviewedBy: string | null;
   certificateEnabled: boolean;
   student: StudentInfo | null;
   certificate: CertificateRecord | null;
@@ -150,6 +156,7 @@ export interface CertificateVerifyPayload {
   valid: boolean;
   recipientType?: "student" | "teacher";
   certificate: CertificateRecord;
+  starRating?: number;
   student?: {
     prefix: string;
     first_name: string;

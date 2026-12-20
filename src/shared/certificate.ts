@@ -24,8 +24,52 @@ export function normalizeStartNumber(val: unknown): number {
   return Math.min(999999, Math.floor(n));
 }
 
-export function isRecordCompletedForCert(status: string | null | undefined): boolean {
+export interface StarLevelInfo {
+  stars: number;
+  label: string;
+  description: string;
+}
+
+export const STAR_LEVELS: Record<number, StarLevelInfo> = {
+  5: {
+    stars: 5,
+    label: "ระดับดีเยี่ยม",
+    description: "บันทึกข้อมูลครบถ้วน ลึกซึ้ง สะท้อนการเรียนรู้และจิตอาสาได้อย่างยอดเยี่ยม",
+  },
+  4: {
+    stars: 4,
+    label: "ระดับดีมาก",
+    description: "บันทึกข้อมูลชัดเจน เรียบเรียงดี มีรายละเอียดและภาพประกอบครบถ้วน",
+  },
+  3: {
+    stars: 3,
+    label: "ระดับดี",
+    description: "บันทึกข้อมูลครบถ้วนตามองค์ประกอบของกิจกรรม",
+  },
+  2: {
+    stars: 2,
+    label: "ระดับผ่านเกณฑ์",
+    description: "บันทึกข้อมูลได้ตามเกณฑ์พื้นฐานที่กำหนด",
+  },
+  1: {
+    stars: 1,
+    label: "ระดับเข้าร่วมกิจกรรม",
+    description: "ผ่านการเข้าร่วมกิจกรรมและบันทึกข้อมูลเบื้องต้น",
+  },
+};
+
+export function getStarLevelMeta(stars: number | null | undefined): StarLevelInfo | null {
+  const n = Math.round(Number(stars || 0));
+  if (n < 1 || n > 5) return null;
+  return STAR_LEVELS[n] || null;
+}
+
+export function isRecordSubmittedForReview(status: string | null | undefined): boolean {
   return status === "submitted" || status === "reviewed";
+}
+
+export function isRecordCompletedForCert(status: string | null | undefined): boolean {
+  return status === "reviewed";
 }
 
 export function isCertificateEligible(

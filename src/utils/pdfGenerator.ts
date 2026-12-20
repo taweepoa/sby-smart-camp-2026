@@ -185,6 +185,10 @@ async function captureSingleCertElement(target: HTMLElement): Promise<HTMLCanvas
             position: relative !important;
             top: -5px !important;
           }
+          .cert-star-badge-text {
+            position: relative !important;
+            top: -4px !important;
+          }
         `;
         clonedDoc.head.appendChild(safeStyle);
 

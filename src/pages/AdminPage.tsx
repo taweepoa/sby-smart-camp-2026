@@ -23,6 +23,7 @@ import {
   Printer,
   LogIn,
   Award,
+  Star,
 } from "lucide-react";
 import {
   ACTIVITY_ROLES,
@@ -38,8 +39,10 @@ import {
   buildVerifyUrl,
   DEFAULT_CERT_SETTINGS,
   formatCertificateNumber,
+  getStarLevelMeta,
   isCertificateEligible,
   normalizeStartNumber,
+  STAR_LEVELS,
 } from "../shared/certificate";
 import { parseRosterRows, type RosterParseResult } from "../shared/rosterImport";
 import { formatBytes } from "../shared/stats";
@@ -115,6 +118,7 @@ export function AdminPage() {
     media: MediaFile[];
   } | null>(null);
   const [reviewComment, setReviewComment] = useState("");
+  const [reviewStars, setReviewStars] = useState<number>(5);
   const [reviewSaving, setReviewSaving] = useState(false);
 
   // Document form
@@ -350,6 +354,8 @@ export function AdminPage() {
       จำนวนวิดีโอลิงก์: s.video_link_count ?? 0,
       จำนวนคลิปR2: s.video_file_count ?? 0,
       ประเมินโครงการแล้ว: s.has_evaluated === 1 ? "ประเมินแล้ว" : "ยังไม่ประเมิน",
+      ดาวกำลังใจ: s.star_rating ? `${s.star_rating} ดาว (${getStarLevelMeta(s.star_rating)?.label || ""})` : "-",
+      เลขที่เกียรติบัตร: s.cert_number || "-",
       ความเห็นครู: s.teacher_comment || "",
     }));
     const ws = XLSX.utils.json_to_sheet(exportRows);
@@ -400,6 +406,7 @@ export function AdminPage() {
       );
       setInspectData(res);
       setReviewComment(res.record?.teacher_comment || "");
+      setReviewStars(res.record?.star_rating && res.record.star_rating >= 1 ? res.record.star_rating : 5);
     } catch (err) {
       setFeedback({ type: "error", text: err instanceof Error ? err.message : "โหลดข้อมูลรายบุคคลไม่สำเร็จ" });
     }
@@ -407,16 +414,46 @@ export function AdminPage() {
 
   const handleSaveReview = async (status: "reviewed" | "draft") => {
     if (!inspectData) return;
-    setReviewSaving(true);
-    try {
-      await apiFetch(`/api/admin/records/${encodeURIComponent(inspectData.student.student_id)}/review`, {
-        method: "POST",
-        body: JSON.stringify({ status, teacherComment: reviewComment }),
-      });
+    if (status === "draft" && !reviewComment.trim()) {
       setFeedback({
-        type: "success",
-        text: status === "reviewed" ? "บันทึกสถานะ 'ตรวจแล้ว' เรียบร้อย" : "ส่งกลับแก้ไขเรียบร้อย",
+        type: "error",
+        text: "กรุณาระบุข้อเสนอแนะหรือจุดที่ต้องปรับปรุงในช่องความเห็นครู ก่อนกดส่งกลับแก้ไข",
       });
+      return;
+    }
+    setReviewSaving(true);
+    setFeedback(null);
+    try {
+      const res = await apiFetch<{
+        ok: boolean;
+        status: string;
+        starRating: number;
+        certificate?: { cert_number: string } | null;
+        waitingEvaluation?: boolean;
+      }>(`/api/admin/records/${encodeURIComponent(inspectData.student.student_id)}/review`, {
+        method: "POST",
+        body: JSON.stringify({
+          status,
+          teacherComment: reviewComment,
+          starRating: status === "reviewed" ? reviewStars : undefined,
+        }),
+      });
+      const starInfo = getStarLevelMeta(res.starRating);
+      if (status === "reviewed") {
+        if (res.certificate) {
+          setFeedback({
+            type: "success",
+            text: `อนุมัติผ่าน (${res.starRating} ดาว · ${starInfo?.label || ""}) และออกเกียรติบัตรเลขที่ ${res.certificate.cert_number} เรียบร้อยแล้ว`,
+          });
+        } else {
+          setFeedback({
+            type: "success",
+            text: `อนุมัติผ่าน (${res.starRating} ดาว · ${starInfo?.label || ""}) เรียบร้อยแล้ว — ระบบจะออกเลขที่เกียรติบัตรทันทีเมื่อนักเรียนทำแบบประเมินโครงการครบ`,
+          });
+        }
+      } else {
+        setFeedback({ type: "success", text: "ส่งกลับให้นักเรียนปรับปรุงแก้ไขพร้อมคอมเมนต์เรียบร้อยแล้ว" });
+      }
       setInspectData(null);
       await loadStudents();
     } catch (err) {
@@ -715,14 +752,19 @@ export function AdminPage() {
   const handleAddAdmin = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await apiFetch("/api/admin/admins", {
+      const res = await apiFetch<{ added: boolean; certificate?: { cert_number: string } }>("/api/admin/admins", {
         method: "POST",
         body: JSON.stringify({ email: newAdminEmail, display_name: newAdminName, role: "admin" }),
       });
       setNewAdminEmail("");
       setNewAdminName("");
       await loadAdmins();
-      setFeedback({ type: "success", text: "เพิ่มผู้ดูแลระบบร่วมเรียบร้อยแล้ว" });
+      setFeedback({
+        type: "success",
+        text: res.certificate
+          ? `เพิ่มรายชื่อครูและออกเลขที่เกียรติบัตร ${res.certificate.cert_number} เรียบร้อยแล้ว`
+          : "เพิ่มผู้ดูแลระบบร่วมเรียบร้อยแล้ว",
+      });
     } catch (err) {
       setFeedback({ type: "error", text: err instanceof Error ? err.message : "เพิ่มผู้ดูแลระบบไม่สำเร็จ" });
     }
@@ -956,6 +998,26 @@ export function AdminPage() {
                           <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${sm.badgeClass}`}>
                             {sm.label}
                           </span>
+                          {s.submission_status === "reviewed" && (s.star_rating ?? 0) > 0 && (
+                            <div
+                              className="mt-1 flex items-center justify-center gap-0.5"
+                              title={getStarLevelMeta(s.star_rating)?.label || ""}
+                            >
+                              {[1, 2, 3, 4, 5].map((n) => (
+                                <Star
+                                  key={n}
+                                  className={`h-3 w-3 ${
+                                    n <= (s.star_rating ?? 0)
+                                      ? "fill-amber-400 text-amber-500"
+                                      : "text-slate-200"
+                                  }`}
+                                />
+                              ))}
+                            </div>
+                          )}
+                          {s.cert_number && (
+                            <p className="mt-0.5 text-[10px] font-mono text-amber-800">{s.cert_number}</p>
+                          )}
                         </td>
                         <td className="px-3 py-2.5 text-center text-xs">
                           {s.has_evaluated === 1 ? (
@@ -1625,30 +1687,94 @@ export function AdminPage() {
                     </div>
                   )}
 
-                  <div className="border-t border-slate-200 pt-4 space-y-2">
-                    <label className="block text-xs font-bold text-slate-700">ความเห็นครูที่ปรึกษา / ผู้ตรวจสอบ</label>
-                    <textarea
-                      rows={3}
-                      value={reviewComment}
-                      onChange={(e) => setReviewComment(e.target.value)}
-                      placeholder="เขียนข้อชื่นชมหรือข้อเสนอแนะสำหรับนักเรียน..."
-                      className="w-full rounded-xl border border-slate-300 p-3 text-sm"
-                    />
-                    <div className="flex justify-end gap-2">
-                      <button
-                        disabled={reviewSaving}
-                        onClick={() => void handleSaveReview("draft")}
-                        className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100"
-                      >
-                        ส่งกลับแก้ไข
-                      </button>
-                      <button
-                        disabled={reviewSaving}
-                        onClick={() => void handleSaveReview("reviewed")}
-                        className="rounded-xl bg-emerald-700 px-5 py-2 text-xs font-bold text-white hover:bg-emerald-800"
-                      >
-                        ยืนยันผล “ตรวจแล้ว”
-                      </button>
+                  <div className="border-t border-slate-200 pt-4 space-y-4">
+                    <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs font-bold text-amber-950 flex items-center gap-1.5">
+                          <Star className="h-4 w-4 fill-amber-400 text-amber-500" />
+                          ให้ดาวกำลังใจและระดับผลการประเมินบนเกียรติบัตร (1–5 ดาว)
+                        </p>
+                        <span className="rounded-full bg-white border border-amber-300 px-2.5 py-0.5 text-xs font-bold text-amber-900">
+                          {reviewStars} ดาว · {STAR_LEVELS[reviewStars]?.label}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-5 gap-2">
+                        {[1, 2, 3, 4, 5].map((n) => {
+                          const active = reviewStars === n;
+                          return (
+                            <button
+                              key={n}
+                              type="button"
+                              onClick={() => setReviewStars(n)}
+                              className={`flex flex-col items-center justify-center rounded-xl border px-2 py-2.5 transition ${
+                                active
+                                  ? "border-amber-500 bg-amber-100 shadow-sm ring-2 ring-amber-300/60"
+                                  : "border-slate-200 bg-white hover:border-amber-300 hover:bg-amber-50/50"
+                              }`}
+                            >
+                              <div className="flex items-center gap-0.5">
+                                {[1, 2, 3, 4, 5].map((k) => (
+                                  <Star
+                                    key={k}
+                                    className={`h-3 w-3 sm:h-3.5 sm:w-3.5 ${
+                                      k <= n ? "fill-amber-400 text-amber-500" : "text-slate-200"
+                                    }`}
+                                  />
+                                ))}
+                              </div>
+                              <span className="mt-1 text-[11px] font-bold text-slate-800">{n} ดาว</span>
+                              <span className="text-[10px] text-slate-500 text-center leading-tight">
+                                {STAR_LEVELS[n].label}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <p className="text-xs text-amber-900">
+                        เกณฑ์ระดับที่เลือก: <strong>{STAR_LEVELS[reviewStars]?.label}</strong> —{" "}
+                        {STAR_LEVELS[reviewStars]?.description}
+                      </p>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-bold text-slate-700">
+                        ความเห็น / คำชื่นชม / จุดที่ต้องปรับปรุง (จำเป็นเมื่อส่งกลับแก้ไข)
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={reviewComment}
+                        onChange={(e) => setReviewComment(e.target.value)}
+                        placeholder="เขียนคำชื่นชมกำลังใจให้แก่นักเรียน หรือระบุจุดที่ต้องการให้นักเรียนปรับปรุงเพิ่มเติม..."
+                        className="w-full rounded-xl border border-slate-300 p-3 text-sm"
+                      />
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+                      <span className="text-xs text-slate-500">
+                        สถานะแบบประเมินโครงการ:{" "}
+                        {inspectData.student.has_evaluated === 1 ? (
+                          <strong className="text-emerald-700">ทำแบบประเมินแล้ว ✓ (อนุมัติแล้วจะได้เลขเกียรติบัตรทันที)</strong>
+                        ) : (
+                          <strong className="text-amber-700">ยังไม่ทำแบบประเมิน (ออกเลขเกียรติบัตรทันทีเมื่อนักเรียนประเมินเสร็จ)</strong>
+                        )}
+                      </span>
+                      <div className="flex justify-end gap-2">
+                        <button
+                          disabled={reviewSaving}
+                          onClick={() => void handleSaveReview("draft")}
+                          className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
+                        >
+                          ส่งกลับให้นักเรียนแก้ไข
+                        </button>
+                        <button
+                          disabled={reviewSaving}
+                          onClick={() => void handleSaveReview("reviewed")}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-5 py-2 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
+                        >
+                          <Award className="h-4 w-4" />
+                          อนุมัติผ่าน & ให้เกียรติบัตร ({reviewStars} ดาว)
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </>
@@ -1679,6 +1805,7 @@ export function AdminPage() {
           <CertificateTemplate
             student={certPayload.student}
             certificate={certPayload.certificate}
+            starRating={certPayload.starRating}
             settings={certPayload.settings}
             qrDataUrl={certQrUrl}
           />

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, ClipboardCheck, LogIn, AlertCircle, Save, Award, ArrowRight } from "lucide-react";
 import { EVALUATION_DIMENSIONS, EVALUATION_QUESTIONS, RATING_LABELS } from "../shared/projectData";
-import { isRecordCompletedForCert } from "../shared/certificate";
+import { isRecordCompletedForCert, isRecordSubmittedForReview } from "../shared/certificate";
 import { apiFetch } from "../lib/api";
 import { useAuth } from "../contexts/AuthContext";
 import type { PageRoute } from "../components/Navbar";
@@ -16,6 +16,7 @@ export function EvaluationPage({ onNavigate }: { onNavigate?: (page: PageRoute) 
   const [improvementSuggestion, setImprovementSuggestion] = useState("");
   const [existing, setExisting] = useState<EvaluationData | null>(null);
   const [hasSubmittedRecord, setHasSubmittedRecord] = useState(false);
+  const [isApprovedRecord, setIsApprovedRecord] = useState(false);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -25,7 +26,8 @@ export function EvaluationPage({ onNavigate }: { onNavigate?: (page: PageRoute) 
     setLoading(true);
     apiFetch<{ student: StudentInfo | null; evaluation: EvaluationData | null }>("/api/student/me")
       .then((res) => {
-        setHasSubmittedRecord(isRecordCompletedForCert(res.student?.submission_status));
+        setHasSubmittedRecord(isRecordSubmittedForReview(res.student?.submission_status));
+        setIsApprovedRecord(isRecordCompletedForCert(res.student?.submission_status));
         if (res.evaluation) {
           setExisting(res.evaluation);
           const next: Partial<Record<ScoreKey, number>> = {};
@@ -157,33 +159,35 @@ export function EvaluationPage({ onNavigate }: { onNavigate?: (page: PageRoute) 
       {existing && onNavigate && (
         <div
           className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-            hasSubmittedRecord
+            isApprovedRecord
               ? "border-amber-300 bg-gradient-to-r from-amber-50 to-yellow-50"
               : "border-indigo-200 bg-indigo-50"
           }`}
         >
           <div className="flex items-center gap-3">
-            <Award className={`h-6 w-6 shrink-0 ${hasSubmittedRecord ? "text-amber-600" : "text-indigo-700"}`} />
+            <Award className={`h-6 w-6 shrink-0 ${isApprovedRecord ? "text-amber-600" : "text-indigo-700"}`} />
             <div>
               <p className="text-sm font-bold text-slate-900">
-                {hasSubmittedRecord
-                  ? "ยอดเยี่ยม! คุณทำครบทั้งบันทึกกิจกรรมและแบบประเมินแล้ว — ดาวน์โหลดเกียรติบัตรได้เลย"
-                  : "ส่งแบบประเมินเรียบร้อยแล้ว! ขั้นตอนสุดท้าย: ยืนยันส่งบันทึกกิจกรรมเพื่อรับเกียรติบัตร"}
+                {isApprovedRecord
+                  ? "ยอดเยี่ยม! ครูอนุมัติผ่านและคุณทำแบบประเมินครบแล้ว — ดาวน์โหลดเกียรติบัตรได้เลย"
+                  : hasSubmittedRecord
+                  ? "ส่งแบบประเมินและบันทึกกิจกรรมเรียบร้อยแล้ว — รอครูตรวจอนุมัติเพื่อรับเกียรติบัตร"
+                  : "ส่งแบบประเมินเรียบร้อยแล้ว! ขั้นตอนถัดไป: ยืนยันส่งบันทึกกิจกรรมเพื่อให้ครูตรวจอนุมัติ"}
               </p>
               <p className="text-xs text-slate-600">
-                {hasSubmittedRecord
-                  ? "เกียรติบัตรอิเล็กทรอนิกส์พร้อมตราโรงเรียนและรหัสตรวจสอบพร้อมให้ดาวน์โหลดแล้ว"
-                  : "กลับไปกรอกและกด “ยืนยันส่งบันทึกกิจกรรม” เพื่อปลดล็อกเกียรติบัตร"}
+                {isApprovedRecord
+                  ? "เกียรติบัตรอิเล็กทรอนิกส์พร้อมตราโรงเรียน ลายเซ็น และระดับดาวพร้อมให้ดาวน์โหลดแล้ว"
+                  : "เมื่อครูตรวจอนุมัติบันทึกกิจกรรมผ่านแล้ว สามารถดาวน์โหลดเกียรติบัตรได้ที่หน้า เกียรติบัตร"}
               </p>
             </div>
           </div>
           <button
             onClick={() => onNavigate(hasSubmittedRecord ? "certificate" : "record")}
             className={`shrink-0 inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white transition ${
-              hasSubmittedRecord ? "bg-amber-600 hover:bg-amber-700" : "bg-blue-900 hover:bg-blue-800"
+              isApprovedRecord ? "bg-amber-600 hover:bg-amber-700" : "bg-blue-900 hover:bg-blue-800"
             }`}
           >
-            {hasSubmittedRecord ? "ไปรับเกียรติบัตร" : "ไปบันทึกกิจกรรม"}
+            {isApprovedRecord ? "ไปรับเกียรติบัตร" : hasSubmittedRecord ? "ดูสถานะเกียรติบัตร" : "ไปบันทึกกิจกรรม"}
             <ArrowRight className="h-3.5 w-3.5" />
           </button>
         </div>

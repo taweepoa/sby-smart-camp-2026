@@ -46,6 +46,7 @@ const importSchema = z.object({
 const reviewSchema = z.object({
   status: z.enum(["reviewed", "draft"]),
   teacherComment: z.string().max(5000).default(""),
+  starRating: z.number().int().min(1).max(5).optional(),
 });
 
 const settingsSchema = z.object({
@@ -124,6 +125,7 @@ adminRoutes.get("/students", async (c) => {
       r.updated_at AS record_updated_at,
       r.teacher_comment,
       r.reviewed_by,
+      COALESCE(r.star_rating, 0) AS star_rating,
       cert.cert_number,
       cert.verify_code,
       (SELECT COUNT(*) FROM media_files m WHERE m.student_id = s.student_id AND m.media_type = 'photo') AS photo_count,
@@ -141,6 +143,7 @@ adminRoutes.get("/students", async (c) => {
       record_updated_at: string | null;
       teacher_comment: string | null;
       reviewed_by: string | null;
+      star_rating: number;
       cert_number: string | null;
       verify_code: string | null;
       photo_count: number;
@@ -346,21 +349,33 @@ adminRoutes.post("/records/:studentId/review", async (c) => {
   const parsed = reviewSchema.safeParse(await c.req.json().catch(() => ({})));
   if (!parsed.success) return c.json({ error: "ข้อมูลไม่ถูกต้อง" }, 400);
 
-  const student = await c.env.DB.prepare("SELECT student_id FROM students WHERE student_id = ?")
-    .bind(studentId)
-    .first<{ student_id: string }>();
-  if (!student) return c.json({ error: "ไม่พบข้อมูลนักเรียน" }, 404);
+  const [student, rec, evaluation, settings] = await Promise.all([
+    c.env.DB.prepare("SELECT student_id, has_evaluated FROM students WHERE student_id = ?")
+      .bind(studentId)
+      .first<{ student_id: string; has_evaluated: number }>(),
+    c.env.DB.prepare("SELECT student_id FROM activity_records WHERE student_id = ?")
+      .bind(studentId)
+      .first<{ student_id: string }>(),
+    c.env.DB.prepare("SELECT student_id FROM evaluations WHERE student_id = ?")
+      .bind(studentId)
+      .first<{ student_id: string }>(),
+    c.env.DB.prepare("SELECT * FROM project_settings WHERE id = 1").first<ProjectSettingsRow>(),
+  ]);
 
-  const rec = await c.env.DB.prepare("SELECT student_id FROM activity_records WHERE student_id = ?")
-    .bind(studentId)
-    .first<{ student_id: string }>();
+  if (!student) return c.json({ error: "ไม่พบข้อมูลนักเรียน" }, 404);
   if (!rec) return c.json({ error: "นักเรียนคนนี้ยังไม่ได้เริ่มบันทึกข้อมูล" }, 400);
 
+  if (parsed.data.status === "draft" && !parsed.data.teacherComment.trim()) {
+    return c.json({ error: "กรุณาระบุข้อเสนอแนะหรือจุดที่ต้องปรับปรุงก่อนส่งกลับให้นักเรียนแก้ไข" }, 400);
+  }
+
   const now = new Date().toISOString();
+  const nextStars = parsed.data.status === "reviewed" ? (parsed.data.starRating ?? 5) : 0;
+
   await c.env.DB.batch([
     c.env.DB.prepare(
-      "UPDATE activity_records SET status = ?, teacher_comment = ?, reviewed_by = ?, reviewed_at = ?, updated_at = ? WHERE student_id = ?"
-    ).bind(parsed.data.status, parsed.data.teacherComment, session.email, now, now, studentId),
+      "UPDATE activity_records SET status = ?, star_rating = ?, teacher_comment = ?, reviewed_by = ?, reviewed_at = ?, updated_at = ? WHERE student_id = ?"
+    ).bind(parsed.data.status, nextStars, parsed.data.teacherComment, session.email, now, now, studentId),
     c.env.DB.prepare("UPDATE students SET submission_status = ?, updated_at = ? WHERE student_id = ?").bind(
       parsed.data.status,
       now,
@@ -368,7 +383,21 @@ adminRoutes.post("/records/:studentId/review", async (c) => {
     ),
   ]);
 
-  return c.json({ ok: true, status: parsed.data.status, reviewedBy: session.email, reviewedAt: now });
+  const hasEvaluated = student.has_evaluated === 1 && Boolean(evaluation);
+  let certificate = null;
+  if (parsed.data.status === "reviewed" && hasEvaluated) {
+    certificate = await ensureStudentCertificate(c.env.DB, studentId, settings);
+  }
+
+  return c.json({
+    ok: true,
+    status: parsed.data.status,
+    starRating: nextStars,
+    reviewedBy: session.email,
+    reviewedAt: now,
+    certificate,
+    waitingEvaluation: parsed.data.status === "reviewed" && !hasEvaluated,
+  });
 });
 
 adminRoutes.get("/booklet", async (c) => {
@@ -452,8 +481,11 @@ adminRoutes.get("/booklet", async (c) => {
 
 adminRoutes.get("/students/:studentId/certificate", async (c) => {
   const studentId = c.req.param("studentId");
-  const [student, evaluation, settings] = await Promise.all([
+  const [student, record, evaluation, settings] = await Promise.all([
     c.env.DB.prepare("SELECT * FROM students WHERE student_id = ?").bind(studentId).first<StudentRow>(),
+    c.env.DB.prepare("SELECT star_rating, teacher_comment, reviewed_by FROM activity_records WHERE student_id = ?")
+      .bind(studentId)
+      .first<{ star_rating: number; teacher_comment: string; reviewed_by: string | null }>(),
     c.env.DB.prepare("SELECT student_id FROM evaluations WHERE student_id = ?")
       .bind(studentId)
       .first<{ student_id: string }>(),
@@ -465,7 +497,10 @@ adminRoutes.get("/students/:studentId/certificate", async (c) => {
   const hasEvaluated = student.has_evaluated === 1 && Boolean(evaluation);
   if (!isCertificateEligible(student.submission_status, hasEvaluated)) {
     return c.json(
-      { error: "นักเรียนคนนี้ยังส่งบันทึกกิจกรรมและทำแบบประเมินโครงการไม่ครบทั้ง 2 ขั้นตอน จึงยังไม่สามารถออกเกียรติบัตรได้" },
+      {
+        error:
+          "นักเรียนคนนี้ต้องได้รับการตรวจสอบอนุมัติผ่าน (ตรวจแล้ว) และทำแบบประเมินโครงการครบก่อน จึงจะออกเกียรติบัตรได้",
+      },
       400
     );
   }
@@ -477,6 +512,10 @@ adminRoutes.get("/students/:studentId/certificate", async (c) => {
     eligible: true,
     hasSubmittedRecord: true,
     hasEvaluated: true,
+    isApproved: true,
+    starRating: record?.star_rating ?? 0,
+    teacherComment: record?.teacher_comment || "",
+    reviewedBy: record?.reviewed_by || null,
     certificateEnabled: certSettings.is_certificate_enabled,
     student,
     certificate,
@@ -783,7 +822,12 @@ adminRoutes.post("/admins", requireSuperAdmin, async (c) => {
   `)
     .bind(normEmail, parsed.data.display_name, parsed.data.role, session.email, now)
     .run();
-  return c.json({ added: true, email: normEmail });
+
+  // Immediately issue certificate number for the newly added teacher
+  const settings = await c.env.DB.prepare("SELECT * FROM project_settings WHERE id = 1").first<ProjectSettingsRow>();
+  const certificate = await ensureTeacherCertificate(c.env.DB, normEmail, settings);
+
+  return c.json({ added: true, email: normEmail, certificate });
 });
 
 adminRoutes.delete("/admins/:email", requireSuperAdmin, async (c) => {
