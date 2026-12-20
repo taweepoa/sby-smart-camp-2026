@@ -134,7 +134,7 @@ export function CertificateTemplate({
               width: "100%",
               height: "100%",
               border: "1px solid #e6c87a",
-              padding: "30px 58px 26px 58px",
+              padding: "24px 56px 20px 56px",
               boxSizing: "border-box",
               display: "flex",
               flexDirection: "column",
@@ -151,7 +151,7 @@ export function CertificateTemplate({
                 top: "50%",
                 left: "50%",
                 transform: "translate(-50%, -48%)",
-                width: "360px",
+                width: "350px",
                 height: "auto",
                 opacity: 0.055,
                 pointerEvents: "none",
@@ -160,21 +160,29 @@ export function CertificateTemplate({
 
             {/* Top Certificate Number */}
             <div
+              className="cert-number-badge"
               style={{
                 position: "absolute",
                 top: "18px",
                 right: "34px",
-                textAlign: "right",
-                fontSize: "14px",
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                minHeight: "38px",
+                padding: "0 18px",
+                fontSize: "14.5px",
+                lineHeight: 1.4,
                 fontWeight: 600,
                 color: "#1e3a8a",
-                backgroundColor: "rgba(255, 253, 248, 0.9)",
-                padding: "3px 10px",
-                borderRadius: "6px",
-                border: "1px solid #e6c87a",
+                backgroundColor: "rgba(255, 253, 248, 0.94)",
+                borderRadius: "8px",
+                border: "1.5px solid #d4af37",
+                whiteSpace: "nowrap",
               }}
             >
-              เลขที่ {certificate.cert_number}
+              <span className="cert-number-badge-text" style={{ display: "inline-block" }}>
+                เลขที่ {certificate.cert_number}
+              </span>
             </div>
 
             {/* Header: Official School Logo & Institution Name */}
@@ -184,7 +192,7 @@ export function CertificateTemplate({
                 alt="ตราโรงเรียนส่วนบุญโญปถัมภ์ ลำพูน"
                 crossOrigin="anonymous"
                 style={{
-                  height: "104px",
+                  height: "94px",
                   width: "auto",
                   margin: "0 auto 6px auto",
                   display: "block",
@@ -196,17 +204,19 @@ export function CertificateTemplate({
                   fontWeight: 700,
                   color: "#102a68",
                   letterSpacing: "0.02em",
-                  lineHeight: 1.25,
+                  lineHeight: 1.45,
+                  paddingBottom: "6px",
                 }}
               >
                 โรงเรียนส่วนบุญโญปถัมภ์ ลำพูน
               </div>
               <div
                 style={{
-                  fontSize: "14px",
+                  fontSize: "14.5px",
                   fontWeight: 500,
                   color: "#475569",
-                  marginTop: "2px",
+                  marginTop: "6px",
+                  lineHeight: 1.45,
                 }}
               >
                 สำนักงานเขตพื้นที่การศึกษามัธยมศึกษาลำปาง ลำพูน
@@ -219,20 +229,20 @@ export function CertificateTemplate({
                 textAlign: "center",
                 position: "relative",
                 zIndex: 2,
-                marginTop: "-4px",
+                marginTop: "2px",
               }}
             >
-              <div style={{ fontSize: "17px", fontWeight: 500, color: "#334155" }}>
+              <div style={{ fontSize: "17px", fontWeight: 500, color: "#334155", lineHeight: 1.4 }}>
                 ขอมอบเกียรติบัตรฉบับนี้ให้ไว้เพื่อแสดงว่า
               </div>
 
               <div
                 style={{
-                  fontSize: "38px",
+                  fontSize: "36px",
                   fontWeight: 700,
                   color: "#0f2454",
-                  marginTop: "8px",
-                  lineHeight: 1.25,
+                  marginTop: "6px",
+                  lineHeight: 1.38,
                   letterSpacing: "0.01em",
                 }}
               >
@@ -244,22 +254,22 @@ export function CertificateTemplate({
                 style={{
                   width: "340px",
                   height: "3px",
-                  margin: "8px auto 12px auto",
+                  margin: "10px auto 12px auto",
                   background: "linear-gradient(90deg, transparent 0%, #c89b3c 20%, #eab308 50%, #c89b3c 80%, transparent 100%)",
                   borderRadius: "2px",
                 }}
               />
 
-              <div style={{ fontSize: "17px", fontWeight: 600, color: "#1e3a8a" }}>
+              <div style={{ fontSize: "17px", fontWeight: 600, color: "#1e3a8a", lineHeight: 1.45 }}>
                 นักเรียนชั้น{gradeDisplay} · {prog.fullName} ({prog.name})
               </div>
 
               <div
                 style={{
-                  fontSize: "17px",
+                  fontSize: "16.5px",
                   color: "#1e293b",
-                  marginTop: "10px",
-                  lineHeight: 1.6,
+                  marginTop: "8px",
+                  lineHeight: 1.55,
                 }}
               >
                 ได้เข้าร่วมปฏิบัติหน้าที่จิตอาสาและจัดกิจกรรมวิชาการอย่างดียิ่ง ในโครงการ
@@ -267,24 +277,24 @@ export function CertificateTemplate({
 
               <div
                 style={{
-                  fontSize: "23px",
+                  fontSize: "22px",
                   fontWeight: 700,
                   color: "#9a6700",
                   marginTop: "4px",
-                  lineHeight: 1.35,
+                  lineHeight: 1.4,
                 }}
               >
                 “{settings.title} : ปันสุข สนุกคิด พิชิตการเรียนรู้”
               </div>
 
-              <div style={{ fontSize: "15.5px", color: "#334155", marginTop: "6px" }}>
+              <div style={{ fontSize: "15.5px", color: "#334155", marginTop: "6px", lineHeight: 1.45 }}>
                 ณ {student.target_school} · {settings.event_date}
               </div>
 
-              <div style={{ fontSize: "15px", fontWeight: 500, color: "#1e293b", marginTop: "8px" }}>
+              <div style={{ fontSize: "14.5px", fontWeight: 500, color: "#1e293b", marginTop: "6px", lineHeight: 1.45 }}>
                 ขออำนวยพรให้ประสบความสุข ความเจริญ และก้าวหน้าทางการศึกษาสืบไป
               </div>
-              <div style={{ fontSize: "15px", fontWeight: 600, color: "#102a68", marginTop: "4px" }}>
+              <div style={{ fontSize: "15px", fontWeight: 600, color: "#102a68", marginTop: "4px", lineHeight: 1.4 }}>
                 {settings.cert_issue_date}
               </div>
             </div>
@@ -297,12 +307,12 @@ export function CertificateTemplate({
                 alignItems: "end",
                 position: "relative",
                 zIndex: 2,
-                paddingTop: "6px",
+                paddingTop: "4px",
               }}
             >
               {/* Left: Event Seal */}
               <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
-                <svg width="96" height="96" viewBox="0 0 110 110" xmlns="http://www.w3.org/2000/svg">
+                <svg width="92" height="92" viewBox="0 0 110 110" xmlns="http://www.w3.org/2000/svg">
                   <circle cx="55" cy="55" r="50" fill="#fef9e7" stroke="#c89b3c" strokeWidth="3" />
                   <circle cx="55" cy="55" r="43" fill="none" stroke="#102a68" strokeWidth="1.5" strokeDasharray="3 2.5" />
                   <circle cx="55" cy="55" r="34" fill="#102a68" />
@@ -322,19 +332,33 @@ export function CertificateTemplate({
               </div>
 
               {/* Center: Director Signature Block */}
-              <div style={{ textAlign: "center", paddingBottom: "4px" }}>
+              <div style={{ textAlign: "center", paddingBottom: "2px" }}>
                 <div
                   style={{
-                    width: "240px",
-                    height: "1px",
-                    borderBottom: "1.5px dotted #64748b",
-                    margin: "0 auto 10px auto",
+                    height: "56px",
+                    display: "flex",
+                    alignItems: "flex-end",
+                    justifyContent: "center",
+                    marginBottom: "4px",
                   }}
-                />
-                <div style={{ fontSize: "17px", fontWeight: 700, color: "#0f2454" }}>
+                >
+                  <img
+                    src="/images/director-signature.png"
+                    alt="ลายเซ็นผู้อำนวยการโรงเรียนส่วนบุญโญปถัมภ์ ลำพูน"
+                    crossOrigin="anonymous"
+                    style={{
+                      height: "52px",
+                      width: "auto",
+                      maxWidth: "220px",
+                      objectFit: "contain",
+                      display: "block",
+                    }}
+                  />
+                </div>
+                <div style={{ fontSize: "17px", fontWeight: 700, color: "#0f2454", lineHeight: 1.38 }}>
                   ({settings.cert_signer_name})
                 </div>
-                <div style={{ fontSize: "14.5px", fontWeight: 500, color: "#334155", marginTop: "2px" }}>
+                <div style={{ fontSize: "14.5px", fontWeight: 500, color: "#334155", marginTop: "3px", lineHeight: 1.38 }}>
                   {settings.cert_signer_title}
                 </div>
               </div>

@@ -179,12 +179,16 @@ export function CertificatePage({ onNavigate, initialVerifyCode = "" }: Certific
                       {verifyResult.student.prefix}
                       {verifyResult.student.first_name} {verifyResult.student.last_name}
                     </strong>{" "}
-                    ({verifyResult.student.grade}/{verifyResult.student.room} ·{" "}
-                    {PROGRAM_MAP[verifyResult.student.program].name})
+                    · นักเรียนชั้น {verifyResult.student.grade}/{verifyResult.student.room} (ห้องเรียนพิเศษ{" "}
+                    {PROGRAM_MAP[verifyResult.student.program].name}) โรงเรียนส่วนบุญโญปถัมภ์ ลำพูน
+                  </p>
+                  <p className="text-xs text-emerald-900 mt-1">
+                    กิจกรรม: ปฏิบัติหน้าที่จิตอาสาและจัดกิจกรรมโครงการ {verifyResult.settings.title} ณ{" "}
+                    <strong>{verifyResult.student.target_school}</strong> (โรงเรียนเครือข่าย)
                   </p>
                   <p className="text-xs text-emerald-800 mt-0.5">
-                    เลขที่ {verifyResult.certificate.cert_number} · รหัสตรวจสอบ {verifyResult.certificate.verify_code} ·{" "}
-                    {verifyResult.student.target_school} · ออกเมื่อ {formatThaiDate(verifyResult.certificate.issued_at)}
+                    เลขที่เกียรติบัตร {verifyResult.certificate.cert_number} · รหัสตรวจสอบ{" "}
+                    {verifyResult.certificate.verify_code} · ออกเมื่อ {formatThaiDate(verifyResult.certificate.issued_at)}
                   </p>
                 </div>
               </div>
@@ -391,8 +395,22 @@ export function CertificatePage({ onNavigate, initialVerifyCode = "" }: Certific
                 </div>
               </div>
 
-              {/* Full-resolution off-screen node for crisp PDF / PNG capture */}
-              <div ref={exportRef} className="print-only-container" aria-hidden="true">
+              {/* Full-resolution off-screen node for crisp PDF / PNG capture (hidden from viewport) */}
+              <div
+                ref={exportRef}
+                className="print-only-container"
+                aria-hidden="true"
+                style={{
+                  position: "fixed",
+                  left: "-10000px",
+                  top: 0,
+                  width: "1123px",
+                  height: "794px",
+                  overflow: "hidden",
+                  pointerEvents: "none",
+                  zIndex: -1,
+                }}
+              >
                 <CertificateTemplate
                   student={data.student}
                   certificate={data.certificate}

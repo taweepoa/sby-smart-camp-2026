@@ -182,6 +182,11 @@ async function captureCertificateCanvas(element: HTMLElement): Promise<HTMLCanva
             top: 0 !important;
             z-index: 1 !important;
           }
+          /* Compensate for html2canvas 1.4 Thai baseline downward offset inside bordered badges */
+          .cert-number-badge-text {
+            position: relative !important;
+            top: -5px !important;
+          }
         `;
         clonedDoc.head.appendChild(safeStyle);
 
