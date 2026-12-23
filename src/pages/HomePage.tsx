@@ -18,9 +18,11 @@ import {
   FileImage,
   FileArchive,
   Link as LinkIcon,
+  ExternalLink,
 } from "lucide-react";
 import {
   ACTIVITY_BASES,
+  ACTIVITY_PHOTO_GALLERY_URL,
   FULL_DAY_SCHEDULE,
   PROJECT_KPIS,
   PROJECT_OBJECTIVES,
@@ -379,9 +381,21 @@ export function HomePage({ onNavigate }: HomePageProps) {
 
       {/* 4 Target Network Schools */}
       <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-5">
-        <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-sky-700">Network Schools</span>
-          <h2 className="text-2xl font-bold text-blue-950 mt-0.5">โรงเรียนเครือข่ายที่เข้าร่วมกิจกรรม 4 แห่ง</h2>
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div>
+            <span className="text-xs font-bold uppercase tracking-wider text-sky-700">Network Schools</span>
+            <h2 className="text-2xl font-bold text-blue-950 mt-0.5">โรงเรียนเครือข่ายที่เข้าร่วมกิจกรรม 4 แห่ง</h2>
+          </div>
+          <a
+            href={ACTIVITY_PHOTO_GALLERY_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-sky-700 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-sky-800 transition w-fit"
+          >
+            <FileImage className="h-4 w-4" />
+            คลังภาพกิจกรรมรวม 4 โรงเรียน (Google Drive)
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
         </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {TARGET_SCHOOLS.map((school, idx) => (
@@ -400,38 +414,49 @@ export function HomePage({ onNavigate }: HomePageProps) {
                   คณะทำงานจิตอาสา: <strong className="text-slate-800">{school.volunteerTeam}</strong>
                 </p>
               </div>
-              <div className="border-t border-slate-100 p-3 flex gap-2 bg-slate-50/70">
-                <button
-                  onClick={() => {
-                    const match = documents.find((d) => d.file_url === school.letterUrl);
-                    setPreviewDoc(
-                      match || {
-                        id: school.id,
-                        title: `หนังสือขออนุเคราะห์ฯ ${school.name}`,
-                        category: "หนังสือขออนุเคราะห์จัดกิจกรรม",
-                        description: "",
-                        file_url: school.letterUrl,
-                        download_name: `ขออนุเคราะห์จัดกิจกรรม_${school.shortName}.pdf`,
-                        r2_key: null,
-                        file_type: "pdf",
-                        size_bytes: 0,
-                        sort_order: idx,
-                        is_visible: 1,
-                        created_at: "",
-                      }
-                    );
-                  }}
-                  className="flex-1 inline-flex items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
-                >
-                  <Eye className="h-3.5 w-3.5" /> ดูหนังสือ
-                </button>
+              <div className="border-t border-slate-100 p-3 space-y-2 bg-slate-50/70">
                 <a
-                  href={school.letterUrl}
-                  download={`ขออนุเคราะห์จัดกิจกรรม_${school.shortName}.pdf`}
-                  className="flex-1 inline-flex items-center justify-center gap-1 rounded-lg bg-blue-900 py-1.5 text-xs font-medium text-white hover:bg-blue-800"
+                  href={school.photoGalleryUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 py-1.5 text-xs font-semibold text-sky-900 hover:bg-sky-100 transition"
                 >
-                  <Download className="h-3.5 w-3.5" /> PDF
+                  <FileImage className="h-3.5 w-3.5 text-sky-700" /> คลังภาพกิจกรรม (Google Drive)
+                  <ExternalLink className="h-3 w-3" />
                 </a>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => {
+                      const match = documents.find((d) => d.file_url === school.letterUrl);
+                      setPreviewDoc(
+                        match || {
+                          id: school.id,
+                          title: `หนังสือขออนุเคราะห์ฯ ${school.name}`,
+                          category: "หนังสือขออนุเคราะห์จัดกิจกรรม",
+                          description: "",
+                          file_url: school.letterUrl,
+                          download_name: `ขออนุเคราะห์จัดกิจกรรม_${school.shortName}.pdf`,
+                          r2_key: null,
+                          file_type: "pdf",
+                          size_bytes: 0,
+                          sort_order: idx,
+                          is_visible: 1,
+                          created_at: "",
+                        }
+                      );
+                    }}
+                    className="flex-1 inline-flex items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                  >
+                    <Eye className="h-3.5 w-3.5" /> ดูหนังสือ
+                  </button>
+                  <a
+                    href={school.letterUrl}
+                    download={`ขออนุเคราะห์จัดกิจกรรม_${school.shortName}.pdf`}
+                    className="flex-1 inline-flex items-center justify-center gap-1 rounded-lg bg-blue-900 py-1.5 text-xs font-medium text-white hover:bg-blue-800"
+                  >
+                    <Download className="h-3.5 w-3.5" /> PDF
+                  </a>
+                </div>
               </div>
             </div>
           ))}

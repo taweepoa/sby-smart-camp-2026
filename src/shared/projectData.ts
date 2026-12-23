@@ -60,6 +60,9 @@ export const PROGRAM_MAP: Record<ProgramCode, ProgramInfo> = {
 
 export const GRADES = ["ม.4", "ม.5", "ม.6"] as const;
 
+export const ACTIVITY_PHOTO_GALLERY_URL =
+  "https://drive.google.com/drive/folders/10d5-wwLyjcSCxjDQOqq6eH-Y7bKAONCr";
+
 export const TARGET_SCHOOLS = [
   {
     id: "spy",
@@ -68,6 +71,7 @@ export const TARGET_SCHOOLS = [
     targetStudents: "45–60 คน (ป.4–6 เน้น ป.6)",
     volunteerTeam: "ทีมที่ 1 (~76–77 คน)",
     letterUrl: "/documents/letter_sanpayangluang.pdf",
+    photoGalleryUrl: "https://drive.google.com/drive/folders/1Jk59QBhXWzfmKBocFHF2bdG9DOSfa17B",
     accent: "from-indigo-600 to-blue-500",
   },
   {
@@ -77,6 +81,7 @@ export const TARGET_SCHOOLS = [
     targetStudents: "45–60 คน (ป.4–6 เน้น ป.6)",
     volunteerTeam: "ทีมที่ 2 (~76–77 คน)",
     letterUrl: "/documents/letter_thanaratwittaya.pdf",
+    photoGalleryUrl: "https://drive.google.com/drive/folders/1KCVZPd1Hje-0pOddivtmWui3k7goJ8dU",
     accent: "from-sky-600 to-cyan-500",
   },
   {
@@ -86,6 +91,7 @@ export const TARGET_SCHOOLS = [
     targetStudents: "45–60 คน (ป.4–6 เน้น ป.6)",
     volunteerTeam: "ทีมที่ 3 (~76–77 คน)",
     letterUrl: "/documents/letter_rapeelertwittaya.pdf",
+    photoGalleryUrl: "https://drive.google.com/drive/folders/1DPvoDibrgoxBO5AZSZ2q1nT4tvCo3kwO",
     accent: "from-emerald-600 to-teal-500",
   },
   {
@@ -95,6 +101,7 @@ export const TARGET_SCHOOLS = [
     targetStudents: "45–60 คน (ป.4–6 เน้น ป.6)",
     volunteerTeam: "ทีมที่ 4 (~76–77 คน)",
     letterUrl: "/documents/letter_darunpattana.pdf",
+    photoGalleryUrl: "https://drive.google.com/drive/folders/1q4eO2z9yoU7vsmwBYlcxZaUF8Dj7qEyv",
     accent: "from-amber-600 to-orange-500",
   },
 ] as const;

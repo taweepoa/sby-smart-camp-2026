@@ -22,11 +22,13 @@ import {
 import { getStarLevelMeta } from "../shared/certificate";
 import type { PageRoute } from "../components/Navbar";
 import {
+  ACTIVITY_PHOTO_GALLERY_URL,
   ACTIVITY_ROLES,
   DEFAULT_MAX_PHOTOS_PER_STUDENT,
   DEFAULT_MAX_VIDEO_BYTES_PER_STUDENT,
   SUBMISSION_STATUS_META,
   TARGET_SCHOOL_NAMES,
+  TARGET_SCHOOLS,
 } from "../shared/projectData";
 import { detectVideoPlatform, getVideoEmbedUrl, isSafeHttpUrl, type VideoLinkItem } from "../shared/authRules";
 import { formatBytes } from "../shared/stats";
@@ -726,6 +728,45 @@ export function StudentRecordPage({ onNavigate }: { onNavigate?: (page: PageRout
                 />
               </label>
             </div>
+
+            {/* Google Drive Activity Photo Gallery Helper */}
+            {(() => {
+              const matchedSchool = TARGET_SCHOOLS.find((s) => s.name === targetSchool);
+              return (
+                <div className="rounded-xl border border-sky-200 bg-gradient-to-r from-sky-50 to-indigo-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <p className="text-xs sm:text-sm font-bold text-blue-950">
+                      คลังภาพถ่ายกิจกรรมจาก Google Drive (ดาวน์โหลดนำไปแนบในบันทึกได้)
+                    </p>
+                    <p className="text-xs text-slate-600">
+                      นักเรียนสามารถเปิดโฟลเดอร์รวมภาพกิจกรรมที่จัดเก็บไว้ เลือกดาวน์โหลดรูปที่ต้องการ แล้วนำมาอัปโหลดประกอบบันทึกของตนเองด้านล่างได้ทันที
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2 shrink-0">
+                    {matchedSchool && (
+                      <a
+                        href={matchedSchool.photoGalleryUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-blue-900 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:bg-blue-800 transition"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                        ภาพ {matchedSchool.shortName}
+                      </a>
+                    )}
+                    <a
+                      href={ACTIVITY_PHOTO_GALLERY_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-blue-300 bg-white px-3.5 py-2 text-xs font-semibold text-blue-900 hover:bg-blue-50 transition"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      คลังภาพรวม 4 โรงเรียน
+                    </a>
+                  </div>
+                </div>
+              );
+            })()}
 
             {photos.length === 0 ? (
               <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-xs text-slate-500">
