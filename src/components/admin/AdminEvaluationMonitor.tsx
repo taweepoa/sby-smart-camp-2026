@@ -175,87 +175,6 @@ export function AdminEvaluationMonitor() {
         </div>
       )}
 
-      {/* Filter Bar */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
-        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-6">
-          <div className="relative lg:col-span-2">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="ค้นหารหัสนักเรียน หรือชื่อ–สกุล..."
-              className="w-full rounded-xl border border-slate-300 pl-9 pr-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
-            />
-          </div>
-          <select
-            value={filterProgram}
-            onChange={(e) => setFilterProgram(e.target.value)}
-            className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-          >
-            <option value="all">ทุกแผนการเรียน</option>
-            {PROGRAMS.map((p) => (
-              <option key={p.code} value={p.code}>{p.name}</option>
-            ))}
-          </select>
-          <select
-            value={filterGrade}
-            onChange={(e) => setFilterGrade(e.target.value)}
-            className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-          >
-            <option value="all">ทุกระดับชั้น</option>
-            {GRADES.map((g) => (
-              <option key={g} value={g}>{g}</option>
-            ))}
-          </select>
-          <select
-            value={filterRoom}
-            onChange={(e) => setFilterRoom(e.target.value)}
-            className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-          >
-            <option value="all">ทุกห้องเรียน</option>
-            {availableRooms.map((r) => (
-              <option key={r} value={r}>ห้อง {r}</option>
-            ))}
-          </select>
-          <select
-            value={evalStatus}
-            onChange={(e) => setEvalStatus(e.target.value as "all" | "evaluated" | "pending")}
-            className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-          >
-            <option value="all">ทุกสถานะการประเมิน</option>
-            <option value="evaluated">ประเมินแล้ว</option>
-            <option value="pending">ยังไม่ประเมิน</option>
-          </select>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-          <select
-            value={filterSchool}
-            onChange={(e) => setFilterSchool(e.target.value)}
-            className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs"
-          >
-            <option value="all">ทุกโรงเรียนเครือข่าย (4 แห่ง)</option>
-            {TARGET_SCHOOL_NAMES.map((s) => (
-              <option key={s} value={s}>{s}</option>
-            ))}
-          </select>
-          {(search || filterProgram !== "all" || filterGrade !== "all" || filterRoom !== "all" || filterSchool !== "all" || evalStatus !== "all") && (
-            <button
-              onClick={() => {
-                setSearch("");
-                setFilterProgram("all");
-                setFilterGrade("all");
-                setFilterRoom("all");
-                setFilterSchool("all");
-                setEvalStatus("all");
-              }}
-              className="text-xs font-medium text-blue-700 hover:underline"
-            >
-              ล้างตัวกรองทั้งหมด
-            </button>
-          )}
-        </div>
-      </div>
-
       {/* Evaluation Summary KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <button
@@ -372,8 +291,90 @@ export function AdminEvaluationMonitor() {
         </div>
       )}
 
-      {/* Student Evaluation Tracking Table */}
-      <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-x-auto">
+      <div className="space-y-3">
+        {/* Filter Bar */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-6">
+            <div className="relative lg:col-span-2">
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="ค้นหารหัสนักเรียน หรือชื่อ–สกุล..."
+                className="w-full rounded-xl border border-slate-300 pl-9 pr-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+              />
+            </div>
+            <select
+              value={filterProgram}
+              onChange={(e) => setFilterProgram(e.target.value)}
+              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+            >
+              <option value="all">ทุกแผนการเรียน</option>
+              {PROGRAMS.map((p) => (
+                <option key={p.code} value={p.code}>{p.name}</option>
+              ))}
+            </select>
+            <select
+              value={filterGrade}
+              onChange={(e) => setFilterGrade(e.target.value)}
+              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+            >
+              <option value="all">ทุกระดับชั้น</option>
+              {GRADES.map((g) => (
+                <option key={g} value={g}>{g}</option>
+              ))}
+            </select>
+            <select
+              value={filterRoom}
+              onChange={(e) => setFilterRoom(e.target.value)}
+              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+            >
+              <option value="all">ทุกห้องเรียน</option>
+              {availableRooms.map((r) => (
+                <option key={r} value={r}>ห้อง {r}</option>
+              ))}
+            </select>
+            <select
+              value={evalStatus}
+              onChange={(e) => setEvalStatus(e.target.value as "all" | "evaluated" | "pending")}
+              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+            >
+              <option value="all">ทุกสถานะการประเมิน</option>
+              <option value="evaluated">ประเมินแล้ว</option>
+              <option value="pending">ยังไม่ประเมิน</option>
+            </select>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <select
+              value={filterSchool}
+              onChange={(e) => setFilterSchool(e.target.value)}
+              className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs"
+            >
+              <option value="all">ทุกโรงเรียนเครือข่าย (4 แห่ง)</option>
+              {TARGET_SCHOOL_NAMES.map((s) => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+            </select>
+            {(search || filterProgram !== "all" || filterGrade !== "all" || filterRoom !== "all" || filterSchool !== "all" || evalStatus !== "all") && (
+              <button
+                onClick={() => {
+                  setSearch("");
+                  setFilterProgram("all");
+                  setFilterGrade("all");
+                  setFilterRoom("all");
+                  setFilterSchool("all");
+                  setEvalStatus("all");
+                }}
+                className="text-xs font-medium text-blue-700 hover:underline"
+              >
+                ล้างตัวกรองทั้งหมด
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Student Evaluation Tracking Table */}
+        <div className="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-x-auto">
         <div className="border-b border-slate-100 px-5 py-3.5 flex items-center justify-between">
           <h2 className="text-sm font-bold text-blue-950">
             รายชื่อตรวจสอบการประเมินโครงการของนักเรียน ({rows.length} คน)
@@ -457,6 +458,7 @@ export function AdminEvaluationMonitor() {
             )}
           </tbody>
         </table>
+        </div>
       </div>
 
       {/* Individual Student Evaluation Detail Modal */}
